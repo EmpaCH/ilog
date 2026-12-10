@@ -101,26 +101,34 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
   isReadOnly,
 }) => {
   const locationTypeCodes = useGetLocationTypeCodes();
+
+  // What a component's LOCATION points to (an instrument or a location). Hooks must run on every
+  // render, also when this field is not a component's LOCATION (the same field can be reused for
+  // another object, e.g. when following a link from a component to its instrument), so they are
+  // called here with nothing to load in that case.
+  let linkedPermId: string | undefined;
+  if (propertyCode === "LOCATION" && isComponent) {
+    if (typeof propertyValue === "string" && propertyValue.trim() !== "") {
+      linkedPermId = propertyValue;
+    } else if (Array.isArray(propertyValue) && (propertyValue as any[]).length > 0 && typeof (propertyValue as any[])[0] === "string") {
+      linkedPermId = (propertyValue as any[])[0];
+    }
+  }
+  // LOCATION should always hold a perm ID, but some existing components were
+  // written with the instrument's CODE instead (a since-fixed bug in the
+  // instrument save flow) - fall back to a code lookup so those still
+  // resolve correctly here without requiring the instrument to be re-saved.
+  const permIdPattern = /^\d+-\d+$/;
+  const looksLikePermId = !!linkedPermId && permIdPattern.test(linkedPermId);
+  const linkedByPermIdQuery = useGetObjectByPermId(looksLikePermId ? linkedPermId : undefined);
+  const linkedByCodeQuery = useGetObjectsByCode(!looksLikePermId && linkedPermId ? linkedPermId : "");
+  // The vocabulary of a controlled vocabulary field, loaded for the same reason
+  const vocabularyRes = useGetVocabulary(
+    propertyDefinition.dataType == "CONTROLLEDVOCABULARY" ? (propertyDefinition as any).vocabulary ?? "" : ""
+  );
+
   if (propertyCode === "LOCATION") {
     if (isComponent) {
-      let linkedPermId: string | undefined;
-
-      if (typeof propertyValue === "string" && propertyValue.trim() !== "") {
-        linkedPermId = propertyValue;
-      } else if (Array.isArray(propertyValue) && (propertyValue as any[]).length > 0 && typeof (propertyValue as any[])[0] === "string") {
-        linkedPermId = (propertyValue as any[])[0];
-      }
-
-      // LOCATION should always hold a perm ID, but some existing components were
-      // written with the instrument's CODE instead (a since-fixed bug in the
-      // instrument save flow) - fall back to a code lookup so those still
-      // resolve correctly here without requiring the instrument to be re-saved.
-      const permIdPattern = /^\d+-\d+$/;
-      const looksLikePermId = !!linkedPermId && permIdPattern.test(linkedPermId);
-
-      const linkedByPermIdQuery = useGetObjectByPermId(looksLikePermId ? linkedPermId : undefined);
-      const linkedByCodeQuery = useGetObjectsByCode(!looksLikePermId && linkedPermId ? linkedPermId : "");
-
       const linkedData = looksLikePermId ? linkedByPermIdQuery.data ?? undefined : linkedByCodeQuery.data?.[0];
       const linkedIsLoading = looksLikePermId ? linkedByPermIdQuery.isLoading : linkedByCodeQuery.isLoading;
       const isLocation = !!linkedData && !!locationTypeCodes.data?.has(linkedData.getType().getCode());
@@ -297,7 +305,6 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
       />
     );
   } else if (propertyDefinition.dataType == "CONTROLLEDVOCABULARY") {
-    const vocabularyRes = useGetVocabulary(propertyDefinition.vocabulary ?? "");
     if (vocabularyRes?.isLoading) {
       return <>Loading...</>;
     }

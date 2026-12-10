@@ -12,5 +12,7 @@ export const useGetVocabulary = (code: string) => {
     queryFn: () => {
       return getVocabulary(apiFacade, code);
     },
+    // Without a code there is nothing to load
+    enabled: !!code,
   });
 };
