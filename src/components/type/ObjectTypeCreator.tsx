@@ -27,7 +27,7 @@ import {
   findAncestors,
   checkValidSubType,
 } from "../../apis/type/commonType";
-import { LocalPrimitivePropertyType } from "../../apis/propertyType/commonPropertyType";
+import { LocalPrimitivePropertyType, OBJECT_SUBTYPES_KEY } from "../../apis/propertyType/commonPropertyType";
 import { useGetPropertyTypes } from "../../apis/propertyType/useGetPropertyTypes";
 import { typeCreatorReducer } from "./TypeActions";
 import { GroupedPropertyEditors } from "./GroupedPropertyEditors";
@@ -213,6 +213,23 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
     if (hasNumericOnlyGroup) {
       handleMessage(
         `Group name must contain at least one letter. Invalid groups: ${numericOnlyGroups.join(", ")}`,
+        false,
+        true
+      );
+      return;
+    }
+    // Object properties set to "Multiple" object types need at least one type selected
+    const missingObjectTypes = Object.values(state.schema.propertyTypes)
+      .flat()
+      .filter((property) =>
+        property.type === "local" &&
+        property.dataType === "OBJECT" &&
+        property.metadata?.[OBJECT_SUBTYPES_KEY] === ""
+      )
+      .map((property) => property.code || "(new property)");
+    if (missingObjectTypes.length > 0) {
+      handleMessage(
+        `Select at least one object type for: ${missingObjectTypes.join(", ")}`,
         false,
         true
       );

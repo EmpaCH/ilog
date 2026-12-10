@@ -18,6 +18,7 @@ import {
   AutocompleteItem,
   Selection,
 } from "@heroui/react";
+import CancelIcon from "@mui/icons-material/Cancel";
 import { propertyTypeEditorReducer } from "./PropertyTypeActions";
 import { useGetVocabularies } from "../../apis/vocabulary/useGetVocabularies";
 import { useGetIlogObjectTypes } from "../../apis/type/useGetIlogObjectTypes";
@@ -59,9 +60,14 @@ const DataTypeSelect = ({
   );
 };
 
+// Special options of the object type dropdown, besides the object type codes
+const ALL_OBJECT_TYPES = "__ALL__";
+const MULTIPLE_OBJECT_TYPES = "__MULTIPLE__";
+
 type ObjectTypeAutoCompleteProps = {
   objectTypes: string[];
-  selectedKey?: string;
+  // An object type code, ALL_OBJECT_TYPES or MULTIPLE_OBJECT_TYPES
+  selectedKey: string;
   onSelectionChange: (val: string) => void;
 };
 
@@ -70,24 +76,27 @@ const ObjectTypeAutoComplete: React.FC<ObjectTypeAutoCompleteProps> = ({
   selectedKey,
   onSelectionChange,
 }) => {
+  const items = [
+    { key: ALL_OBJECT_TYPES, label: "All" },
+    { key: MULTIPLE_OBJECT_TYPES, label: "Multiple" },
+    ...objectTypes.map((code) => ({ key: code, label: code })),
+  ];
   return (
     <Autocomplete
       label="Select object type"
       placeholder="Choose an object type..."
-      selectedKey={selectedKey || null}
-      onSelectionChange={(val)=> onSelectionChange(val as string)}
-      allowsEmptyCollection={true}
+      defaultItems={items}
+      selectedKey={selectedKey}
+      // Clearing the field means no restriction, i.e. all object types
+      onSelectionChange={(val) => onSelectionChange(val ? String(val) : ALL_OBJECT_TYPES)}
     >
-      {objectTypes.map((objectType) => {
-        return (
-          <AutocompleteItem
-            key={objectType}
-            value={objectType}
-          >
-            {objectType}
-          </AutocompleteItem>
-        );
-      })}
+      {(item) => (
+        <AutocompleteItem key={item.key} textValue={item.label}>
+          {item.key === ALL_OBJECT_TYPES || item.key === MULTIPLE_OBJECT_TYPES
+            ? <span className="font-semibold">{item.label}</span>
+            : item.label}
+        </AutocompleteItem>
+      )}
     </Autocomplete>
   );
 };
@@ -106,13 +115,39 @@ const ObjectSubtypesSelect: React.FC<ObjectSubtypesSelectProps> = ({
   selectedCodes,
   onSelectionChange,
 }) => {
+  // The installed Select has no clear button, so add one like the Autocomplete's. It sits inside
+  // the Select's trigger, so it must not let the press reach the trigger and open the list.
+  const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+  const clearButton = selectedCodes.length > 0 ? (
+    <span
+      role="button"
+      aria-label="Clear all selected object types"
+      title="Clear all"
+      className="flex text-default-400 hover:text-default-600 cursor-pointer"
+      onPointerDown={stop}
+      onMouseDown={stop}
+      onKeyDown={stop}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelectionChange([]);
+      }}
+    >
+      <CancelIcon sx={{ fontSize: 18 }} />
+    </span>
+  ) : null;
+
   return (
     <Select
-      label="Restrict 'All' to these object types (optional)"
-      description="Leave empty to allow every object type."
-      placeholder="All object types allowed"
+      isRequired
+      // Checked when the type is saved: native validation could block saving silently when
+      // this property's panel is collapsed
+      validationBehavior="aria"
+      label="Restrict to these object types"
+      placeholder="Select at least one object type"
       selectionMode="multiple"
       selectedKeys={new Set(selectedCodes)}
+      isInvalid={selectedCodes.length === 0}
+      endContent={clearButton}
       onSelectionChange={(selection: Selection) => {
         if (selection === "all") {
           onSelectionChange(objectTypes);
@@ -163,6 +198,20 @@ export const PropertyEditor = ({
   const targetObjectTypeCodes = allObjectTypes.data
     ?.filter((type) => getTypeCategory(type) !== logbookEntryCategory)
     .map((type) => type.getCode()) ?? [];
+
+  // An OBJECT property points to one object type, or to all of them ("" or "any"). "All" can be
+  // restricted to several types (Multiple), stored in the metadata; while that list is still
+  // empty the key is kept, so the choice stays Multiple and saving the type is refused.
+  const objectType: string = (state as any).objectType || (state as any).sampleType || "";
+  const subtypesValue = state.metadata?.[OBJECT_SUBTYPES_KEY];
+  const isMultiple = subtypesValue !== undefined;
+  const selectedSubtypes = (subtypesValue ?? "")
+    .split(",")
+    .map((code) => code.trim())
+    .filter(Boolean);
+  const objectTypeKey = objectType && objectType !== "any"
+    ? objectType
+    : isMultiple ? MULTIPLE_OBJECT_TYPES : ALL_OBJECT_TYPES;
 
   return (
     <Card
@@ -246,28 +295,30 @@ export const PropertyEditor = ({
                 objectTypes={
                   targetObjectTypeCodes
                 }
-                selectedKey={(state as any).objectType || (state as any).sampleType}
-                onSelectionChange={(value) =>
-                  dispatch({ type: "SET_OBJECT_TYPE", payload: value })
-                }
+                selectedKey={objectTypeKey}
+                onSelectionChange={(value) => {
+                  if (value === ALL_OBJECT_TYPES || value === MULTIPLE_OBJECT_TYPES) {
+                    dispatch({ type: "SET_OBJECT_TYPE", payload: "" });
+                    if (value === ALL_OBJECT_TYPES) {
+                      dispatch({ type: "CLEAR_OBJECT_SUBTYPES" });
+                    } else if (!isMultiple) {
+                      dispatch({ type: "SET_OBJECT_SUBTYPES", payload: [] });
+                    }
+                  } else {
+                    dispatch({ type: "SET_OBJECT_TYPE", payload: value });
+                    dispatch({ type: "CLEAR_OBJECT_SUBTYPES" });
+                  }
+                }}
               />
             </div>
           ) : null}
-          {state.dataType === "OBJECT" &&
-          (!(state as any).objectType || (state as any).objectType === "any") ? (
+          {state.dataType === "OBJECT" && objectTypeKey === MULTIPLE_OBJECT_TYPES ? (
             <div className="form-field">
               <ObjectSubtypesSelect
                 objectTypes={
                   targetObjectTypeCodes
                 }
-                selectedCodes={
-                  state.metadata?.[OBJECT_SUBTYPES_KEY]
-                    ? state.metadata[OBJECT_SUBTYPES_KEY]
-                        .split(",")
-                        .map((code) => code.trim())
-                        .filter(Boolean)
-                    : []
-                }
+                selectedCodes={selectedSubtypes}
                 onSelectionChange={(codes) =>
                   dispatch({ type: "SET_OBJECT_SUBTYPES", payload: codes })
                 }

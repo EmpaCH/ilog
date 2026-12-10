@@ -9,7 +9,10 @@ export type PropertyTypeEditorActions =
   | { type: "SET_CODE"; payload: string }
   | { type: "SET_DATA_TYPE"; payload: DataType }
   | { type: "SET_OBJECT_TYPE"; payload: string }
+  // Restricts an OBJECT property to these types. An empty list keeps the restriction
+  // (still to be filled in), CLEAR_OBJECT_SUBTYPES removes it.
   | { type: "SET_OBJECT_SUBTYPES"; payload: string[] }
+  | { type: "CLEAR_OBJECT_SUBTYPES" }
   | { type: "SET_VOCABULARY"; payload: string }
   | { type: "SET_DESCRIPTION"; payload: string }
   | { type: "SET_LABEL"; payload: string }
@@ -25,17 +28,25 @@ export const propertyTypeEditorReducer = (
   switch (action.type) {
     case "SET_CODE":
       return { ...state, code: action.payload };
-    case "SET_DATA_TYPE":
-      return { ...state, dataType: action.payload };
+    case "SET_DATA_TYPE": {
+      if (action.payload === "OBJECT") {
+        return { ...state, dataType: action.payload };
+      }
+      // Only OBJECT properties can be restricted to object types
+      const metadata = { ...(state.metadata || {}) };
+      delete metadata[OBJECT_SUBTYPES_KEY];
+      return { ...state, dataType: action.payload, metadata };
+    }
     case "SET_OBJECT_TYPE":
       return { ...state, objectType: action.payload, dataType: "OBJECT" };
-    case "SET_OBJECT_SUBTYPES": {
+    case "SET_OBJECT_SUBTYPES":
+      return {
+        ...state,
+        metadata: { ...(state.metadata || {}), [OBJECT_SUBTYPES_KEY]: action.payload.join(",") },
+      };
+    case "CLEAR_OBJECT_SUBTYPES": {
       const metadata = { ...(state.metadata || {}) };
-      if (action.payload.length > 0) {
-        metadata[OBJECT_SUBTYPES_KEY] = action.payload.join(",");
-      } else {
-        delete metadata[OBJECT_SUBTYPES_KEY];
-      }
+      delete metadata[OBJECT_SUBTYPES_KEY];
       return { ...state, metadata };
     }
     case "SET_VOCABULARY":
