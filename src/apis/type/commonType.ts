@@ -385,6 +385,11 @@ export function convertPropertyAssignmentsToPropertyTypesSchema(
 ): PropertyTypesSchema {
   const propertyTypes: PropertyTypesSchema = {};
 
+  // Order by ordinal rather than relying on the order openBIS returns
+  propertyAssignments = [...propertyAssignments].sort(
+    (a, b) => (a.getOrdinal() ?? 0) - (b.getOrdinal() ?? 0)
+  );
+
   const sections = propertyAssignments
     .map((assignment) => {
       const section = assignment.getSection();

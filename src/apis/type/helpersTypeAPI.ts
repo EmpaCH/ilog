@@ -76,14 +76,16 @@ function convertPropertyTypeSchemaToPropertyUpdates(
 function convertPropertyTypesSchemaToAssignmentCreations(
   schema: PropertyTypesSchema
 ): openbis.PropertyAssignmentCreation[] {
-  // Convert each property in the schema to a PropertyAssignmentCreation
+  // Convert each property in the schema to a PropertyAssignmentCreation.
+  // Each property gets its own ordinal, in schema order, so openBIS keeps the order.
+  let ordinal = 0;
   const creations = Object.entries(schema)
-    .flatMap(([section, properties], index) => {
+    .flatMap(([section, properties]) => {
       return properties.map((prop) => {
         const creation = new openbis.PropertyAssignmentCreation();
         creation.setSection(section);
         creation.setPropertyTypeId(getPropertyTypeId(prop));
-        creation.setOrdinal(index + 1);
+        creation.setOrdinal(++ordinal);
         // Show the property when editing the object in the openBIS UI (openBIS defaults to false)
         creation.setShowInEditView(true);
         return creation;
