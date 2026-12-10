@@ -560,7 +560,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
                 isReadOnly={mode === "view" && !isEditMode}
                 label="Icon"
                 placeholder="e.g. 🔥"
-                description='Optional. Saved at the start of the description, e.g. "🔥 Bakeout".'
+                description='Optional. Shown in front of the type code in the UI.'
                 maxLength={8}
                 className="form-field"
                 value={state.schema.icon ?? ""}

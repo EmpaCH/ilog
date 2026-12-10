@@ -428,7 +428,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
             }
           }}
         >
-          {(type) => <AutocompleteItem key={type.key} aria-label={type.description || type.code}>{type.description || type.code}</AutocompleteItem>}
+          {(type) => <AutocompleteItem key={type.key} textValue={type.name}>{type.name}</AutocompleteItem>}
         </Autocomplete>
         {state.type !== "" ? (
           <LogbookEntryPropertyEditor

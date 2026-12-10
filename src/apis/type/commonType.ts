@@ -8,7 +8,7 @@ import {
   LocalPropertyType,
 } from "../propertyType/commonPropertyType";
 import { iLogGeneralInfoGroup } from "../shared/types";
-import { defaultCollectionMetadataKey, colorMetadataKey } from "../shared/environment";
+import { defaultCollectionMetadataKey, colorMetadataKey, iconMetadataKey } from "../shared/environment";
 import { getTypeCategory, logbookEntryCategory } from "../shared/category";
 
 // Define primitive data types
@@ -70,8 +70,7 @@ export interface ObjectTypeDefinition {
   defaultCollection?: string;
   // Color (hex) used to show objects of this type, e.g. logbook entries in the logbook
   color?: string;
-  // Optional icon of a logbook entry type. Not stored separately: it is saved at the start of the
-  // description (see joinIconAndDescription) and split off again when the type is loaded.
+  // Optional icon of a logbook entry type, stored in the type metadata
   icon?: string;
   metadata?: Record<string, string>;
 }
@@ -430,10 +429,7 @@ export function convertOpenBISSampleTypeToObjectTypeDefinition(
   sampleType: openbis.SampleType
 ): ObjectTypeDefinition {
   const category = getTypeCategory(sampleType);
-  // Only logbook entry types have an icon in front of their description
-  const { icon, description } = category === logbookEntryCategory
-    ? splitIconFromDescription(sampleType.getDescription())
-    : { icon: undefined, description: sampleType.getDescription() };
+  const { icon, description } = getIconAndDescription(sampleType);
   return {
     code: sampleType.getCode(),
     generatedCodePrefix: sampleType.getGeneratedCodePrefix(),
@@ -449,24 +445,34 @@ export function convertOpenBISSampleTypeToObjectTypeDefinition(
   };
 }
 
-// A leading run of symbols (e.g. an emoji) followed by whitespace counts as the icon
-const leadingIconPattern = /^([^\p{L}\p{N}\s]+)\s+(.*)$/su;
+// Older iLog versions saved the icon at the start of the description:
+// a leading run of symbols (e.g. an emoji) followed by whitespace counts as the icon
+const legacyLeadingIconPattern = /^([^\p{L}\p{N}\s]+)\s+(.*)$/su;
 
 /**
- * Split a leading icon (e.g. "🔥") off a type description such as "🔥 Bakeout".
- * @param description - The full description.
- * @returns The icon (undefined if there is none) and the remaining description.
+ * Get the icon and description of an object type. Only logbook entry types have an icon, stored
+ * in the type metadata. For types saved by older iLog versions the icon is still split off the
+ * start of the description; saving the type moves it to the metadata.
+ * @param type - The openBIS sample type.
  */
-export function splitIconFromDescription(description: string | null | undefined): { icon?: string; description: string } {
-  const match = (description ?? "").match(leadingIconPattern);
-  return match ? { icon: match[1], description: match[2] } : { description: description ?? "" };
+function getIconAndDescription(type: openbis.SampleType): { icon?: string; description: string } {
+  const description = type.getDescription() ?? "";
+  if (getTypeCategory(type) !== logbookEntryCategory) {
+    return { description };
+  }
+  const icon = type.getMetaData()?.[iconMetadataKey];
+  if (icon) {
+    return { icon, description };
+  }
+  const match = description.match(legacyLeadingIconPattern);
+  return match ? { icon: match[1], description: match[2] } : { description };
 }
 
 /**
- * Put the icon, if any, at the start of the description, e.g. "🔥" and "Bakeout" give "🔥 Bakeout".
- * @param icon - The optional icon.
- * @param description - The description without icon.
+ * Get the name iLog shows for an object type: its code, with the icon in front for logbook entry types that have one.
+ * @param type - The openBIS sample type, fetched with its metadata.
  */
-export function joinIconAndDescription(icon: string | undefined, description: string): string {
-  return icon ? `${icon} ${description}`.trim() : description;
+export function getTypeDisplayName(type: openbis.SampleType): string {
+  const { icon } = getIconAndDescription(type);
+  return icon ? `${icon} ${type.getCode()}` : type.getCode();
 }

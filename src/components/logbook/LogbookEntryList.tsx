@@ -22,6 +22,7 @@ import openbis from "@openbis/openbis.esm";
 import { useGetLogbookCollection } from "../../apis/logbook/useLogbookCollection";
 import { LogbookSetupNotice } from "./LogbookSetupNotice";
 import { colorMetadataKey } from "../../apis/shared/environment";
+import { getTypeDisplayName } from "../../apis/type/commonType";
 
 export const LogbookEntryList = () => {
   const navigate = useNavigate();
@@ -201,7 +202,7 @@ export const LogbookEntryList = () => {
         permId: entry.getPermId(),
         code: entry.getCode(),
         name,
-        type: entry.getType().getDescription() || entry.getType().getCode(),
+        type: getTypeDisplayName(entry.getType()),
         object: (componentsQuery.data && componentsQuery.data[compPermId]) ? componentsQuery.data[compPermId] : compPermId,
         parentEntry,
         validFrom: (entry.getProperty("VALID_FROM") && typeof entry.getProperty("VALID_FROM") === "string" && entry.getProperty("VALID_FROM").includes("T"))

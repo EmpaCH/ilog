@@ -7,6 +7,7 @@ import { Column, TypeRow } from "../shared/list.types";
 import { useGetIlogObjectTypes } from "../../apis/type/useGetIlogObjectTypes";
 import { useDeleteObjectType } from "../../apis/type/useDeleteObjectType";
 import { categoryLabels, getTypeCategory } from "../../apis/shared/category";
+import { getTypeDisplayName } from "../../apis/type/commonType";
 
 export const TypeList = () => {
   const navigate = useNavigate();
@@ -19,8 +20,9 @@ export const TypeList = () => {
 
   const onDelete = async (
     permId: openbis.EntityTypePermId | openbis.SamplePermId,
-    code: string,
   ) => {
+    // The list passes the shown name, which can have an icon; a type's permId is its code
+    const code = permId.getPermId();
     // Prevent deletion if any other type uses this as its baseType
     const dependents = types.filter((t) => {
       if (t.getCode() === code) return false;
@@ -90,8 +92,8 @@ export const TypeList = () => {
 
   const columns: Column[] = [
     {
-      key: "code",
-      name: "Code",
+      key: "name",
+      name: "Name",
       sorting: true,
       align: "start",
       filterable: true,
@@ -122,7 +124,9 @@ export const TypeList = () => {
   const rows: TypeRow[] = types.map((type: openbis.SampleType) => {
     return {
       permId: type.getPermId(),
+      // Hidden: used to open and delete the type
       code: type.getCode(),
+      name: getTypeDisplayName(type),
       prefix: type.getGeneratedCodePrefix(),
       baseType: categoryLabels[getTypeCategory(type)] ?? "Unknown",
     };
@@ -134,7 +138,8 @@ export const TypeList = () => {
       <List
         columns={columns}
         rows={rows}
-        idColumn="code"
+        idColumn="name"
+        hiddenCode
         navigatePath="/types/creator"
         onDelete={onDelete}
         onEdit={onEdit}
