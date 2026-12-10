@@ -105,7 +105,7 @@ export const TypeList = () => {
     },
     {
       key: "baseType",
-      name: "iLog Type",
+      name: "Category",
       sorting: true,
       align: "start",
       filterable: true,

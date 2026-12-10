@@ -190,7 +190,7 @@ export const ImportTypesToIlog: React.FC = () => {
         >
           <TableHeader>
             <TableColumn>Code</TableColumn>
-            <TableColumn>iLog Type</TableColumn>
+            <TableColumn>Imported as</TableColumn>
             <TableColumn align="end"> </TableColumn>
           </TableHeader>
           <TableBody emptyContent="No object types found">

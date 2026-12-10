@@ -145,7 +145,7 @@ export const ObjectList = () => {
     },
     {
       key: "baseType",
-      name: "iLog Type",
+      name: "Category",
       sorting: true,
       align: "start",
       filterable: true,
