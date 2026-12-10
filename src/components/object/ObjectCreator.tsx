@@ -18,7 +18,10 @@ import { uploadAfsDataSet, listAfsEntries, deleteAfsFile } from "../../apis/data
 import { useCreateObject } from "../../apis/object/useCreateObject";
 import { useUpdateObject } from "../../apis/object/useUpdateObject";
 import { useUpdateObjectWithComponentLocations } from "../../apis/object/useUpdateObjectWithComponentLocations";
-import { useGetObject } from "../../apis/object/useGetObject";
+import { GET_OBJECT_QUERY_PREFIX, useGetObject } from "../../apis/object/useGetObject";
+import { GET_OBJECT_BY_PERMID_QUERY_PREFIX } from "../../apis/object/useGetObjectByPermId";
+import { GET_ALL_ILOG_OBJECTS_QUERY_PREFIX } from "../../apis/object/useGetIlogObjects";
+import { GET_ALL_OBJECTS_QUERY_PREFIX } from "../../apis/object/useGetAllObjects";
 import { useGetIlogObjectTypes } from "../../apis/type/useGetIlogObjectTypes";
 import { objectCreatorReducer } from "./ObjectActions";
 import {
@@ -289,6 +292,10 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
         // accumulated.set() overwrites the first with the second — leaving only one item.
         // getProperties() returns the true current state, including proper arrays for
         // multi-value OBJECT properties.
+        // Only the current values are used: the reconstruction also never drops a cleared
+        // property (clearing ends its history entry without adding a new one), so e.g. a
+        // detached component would keep showing its old instrument as LOCATION.
+        objectTemplate.propertyValues = {};
         const currentProperties = openbisSample.getProperties() as Record<string, any> | null;
         if (currentProperties) {
           Object.entries(currentProperties).forEach(([key, val]) => {
@@ -343,6 +350,12 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
     } catch (err: any) {
       console.error("Error updating component locations:", err);
       throw err;
+    } finally {
+      // The components' LOCATION changed: reload their pages, lookups and the object lists
+      queryClient.invalidateQueries({ queryKey: [GET_OBJECT_QUERY_PREFIX] });
+      queryClient.invalidateQueries({ queryKey: [GET_OBJECT_BY_PERMID_QUERY_PREFIX] });
+      queryClient.invalidateQueries({ queryKey: [GET_ALL_ILOG_OBJECTS_QUERY_PREFIX] });
+      queryClient.invalidateQueries({ queryKey: [GET_ALL_OBJECTS_QUERY_PREFIX] });
     }
   };
 
