@@ -55,7 +55,7 @@ The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existin
 ### Build, CI and tests
 
 - **Docker build:** the Docker image is built from a committed `package-lock.json` with `npm ci` on `node:24-alpine`, so builds are reproducible (merged to master via `fix/lockfile-dockerfile`).
-- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 40 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the login session handling, file uploads and type ancestors, and run with `npx vitest run`.
+- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 44 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, the login session handling, file uploads and type ancestors, and run with `npx vitest run`.
 - **CI:** a `test` stage runs the tests before the image is built. A failing test stops the build.
 
 ---

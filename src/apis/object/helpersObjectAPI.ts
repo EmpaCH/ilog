@@ -65,10 +65,9 @@ export function convertOpenBISPropertyHistoryEntryListToObjectDefinition(
 /**
  * Reconstructs the full object state at each point in time from its property history entries.
  *
- * Entries are grouped by their openBIS modification timestamp and processed in
- * chronological order. At each timestamp, changed properties overwrite the
- * accumulated state so that every snapshot contains the complete set of
- * properties, not just the ones that changed.
+ * There is a snapshot for every time an entry starts or ends, holding every entry
+ * valid at that time, so each snapshot contains the complete set of properties
+ * (with all values of multi-value properties), and cleared properties are gone.
  *
  * @param history - The list of property history entries from openBIS.
  * @returns A map from timestamp (ms, as string) to the full list of property
@@ -79,28 +78,27 @@ export function reconstructHistory(
 ): ReconstructedHistory {
   const validFromDict: { [key: string]: openbis.PropertyHistoryEntry[] } = {};
 
-  // Group all history entries by their OpenBIS modification time
-  const entriesByTime = new Map<number, openbis.PropertyHistoryEntry[]>();
-
+  // Every entry holds one value of a property from validFrom until validTo (none while it is
+  // still the current value). A change ends the old entry and starts a new one; clearing a
+  // property only ends its entry; a multi-value property has one entry per value. So the state
+  // at a point in time is every entry valid at that time, and it changes whenever an entry
+  // starts or ends.
+  const validTo = (entry: openbis.PropertyHistoryEntry): number | null =>
+    (entry.getValidTo() as number | null | undefined) ?? null;
+  const times = new Set<number>();
   history.forEach(entry => {
-    const time = entry.getValidFrom() as number;
-    if (!entriesByTime.has(time)) {
-      entriesByTime.set(time, []);
+    times.add(entry.getValidFrom() as number);
+    const end = validTo(entry);
+    if (end !== null) {
+      times.add(end);
     }
-    entriesByTime.get(time)!.push(entry);
   });
 
-  // Sort timestamps and accumulate state so each snapshot contains the full property set
-  const sortedTimestamps = Array.from(entriesByTime.keys()).sort((a, b) => a - b);
-  const accumulated = new Map<string, openbis.PropertyHistoryEntry>();
-
-  sortedTimestamps.forEach(time => {
-    const entries = entriesByTime.get(time)!;
-    // Update accumulated state with new/changed entries at this timestamp
-    entries.forEach(entry => {
-      accumulated.set(entry.getPropertyName(), entry);
+  Array.from(times).sort((a, b) => a - b).forEach(time => {
+    validFromDict[time.toString()] = history.filter(entry => {
+      const end = validTo(entry);
+      return (entry.getValidFrom() as number) <= time && (end === null || end > time);
     });
-    validFromDict[time.toString()] = Array.from(accumulated.values());
   });
 
   return validFromDict;
