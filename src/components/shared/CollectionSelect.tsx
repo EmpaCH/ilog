@@ -29,9 +29,17 @@ export const CollectionSelect: React.FC<CollectionSelectProps> = ({
   const items = useMemo(
     () =>
       (collections.data ?? [])
-        .map((c) => c.getIdentifier().getIdentifier())
-        .sort((a, b) => a.localeCompare(b))
-        .map((id) => ({ id })),
+        .map((c) => {
+          const id = c.getIdentifier().getIdentifier();
+          // ELN collections store their name in $NAME; older ones may use NAME
+          const name: string = (c.getProperty("$NAME") || c.getProperty("NAME") || "").trim();
+          return { id, name, label: name ? `${name} (${id})` : id };
+        })
+        // Unnamed collections first (by identifier), then by name ascending
+        .sort((a, b) => {
+          if (!a.name !== !b.name) return a.name ? 1 : -1;
+          return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+        }),
     [collections.data]
   );
 
@@ -45,10 +53,25 @@ export const CollectionSelect: React.FC<CollectionSelectProps> = ({
       placeholder="Type to search..."
       className="form-field"
       defaultItems={items}
+      isVirtualized={false}
       selectedKey={value || null}
       onSelectionChange={(key) => onChange(key?.toString() ?? "")}
     >
-      {(item) => <AutocompleteItem key={item.id}>{item.id}</AutocompleteItem>}
+      {(item) => (
+        <AutocompleteItem
+          key={item.id}
+          textValue={item.label}
+          classNames={{ base: "py-2", title: "leading-snug break-words" }}
+        >
+          {item.name ? (
+            <>
+              <span className="font-semibold">{item.name}</span> ({item.id})
+            </>
+          ) : (
+            item.id
+          )}
+        </AutocompleteItem>
+      )}
     </Autocomplete>
   );
 };

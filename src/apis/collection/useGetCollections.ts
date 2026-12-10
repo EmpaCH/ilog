@@ -11,10 +11,9 @@ export const useGetCollections = () => {
     queryKey: [GET_ALL_COLLECTIONS_QUERY_PREFIX],
     queryFn: async () => {
       const sc = new openbis.ExperimentSearchCriteria();
-      const experiments = await apiFacade.searchExperiments(
-        sc,
-        new openbis.ExperimentFetchOptions()
-      );
+      const fo = new openbis.ExperimentFetchOptions();
+      fo.withProperties();
+      const experiments = await apiFacade.searchExperiments(sc, fo);
       return experiments.getObjects();
     },
   });
