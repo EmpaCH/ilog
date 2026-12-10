@@ -10,7 +10,8 @@ export const instrumentCategory = "INSTRUMENT";
 export const componentCategory = "COMPONENT";
 export const logbookEntryCategory = "LOGBOOK_ENTRY";
 // Types whose objects are places (e.g. rooms) that instruments and components can be located at.
-// They are only referenced by iLog objects, not managed by iLog itself.
+// They are only referenced by iLog objects, not managed by iLog itself. Not stored as a category
+// on the type: the Location types are listed on the LOCATION property type (see locationTypes.ts).
 export const locationCategory = "LOCATION";
 
 export const categoryLabels: Record<string, string> = {
@@ -33,6 +34,10 @@ const legacyCategories: Record<string, string> = {
  */
 export function getCategoryFromMetadata(metadata: Record<string, string> | null | undefined): string {
   const category = metadata?.[categoryMetadataKey];
+  // Earlier versions of this branch stored Location as a category; it is no longer used
+  if (category === locationCategory) {
+    return "";
+  }
   if (category) {
     return category;
   }

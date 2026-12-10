@@ -10,8 +10,9 @@ Until now iLog only worked with the Lab 205 setup in openBIS: fixed space, proje
 |---|---|---|
 | Logbook entries | Fixed collection `LOGBOOK_COLLECTION` (in `/LAB205_EQUIPMENT/ILOG`); entries recognised by the `ILOG_LOGBOOK` property | Any collection, like instruments and components (see the next row). Entries are recognised by their type: every object of a logbook entry type is listed in the logbook, whatever collection it is in. |
 | Instruments, components and logbook entries | Fixed `INSTRUMENT_COLLECTION` / `COMPONENT_COLLECTION` / `LOGBOOK_COLLECTION` | Any collection. When creating an object or a logbook entry, the user picks the collection. Each type can have a **default collection** (type metadata `defaultCollection`), which is filled in automatically. |
-| Type category (Instrument / Component / Logbook entry) | Type metadata `collectionType = INSTRUMENT_COLLECTION` etc. | Type metadata `category = INSTRUMENT \| COMPONENT \| LOGBOOK_ENTRY \| LOCATION`. The old `collectionType` key is still read, and it is replaced by `category` when the type is saved in iLog. |
-| Locations | Only objects of the hardcoded type `ROOM` | Any type marked as **Location** in Settings. The location picker lists objects of those types. |
+| Type category (Instrument / Component / Logbook entry) | Type metadata `collectionType = INSTRUMENT_COLLECTION` etc. | Type metadata `category = INSTRUMENT \| COMPONENT \| LOGBOOK_ENTRY`. The old `collectionType` key is still read, and it is replaced by `category` when the type is saved in iLog. |
+| Locations | Only objects of the hardcoded type `ROOM` | Any type marked as **Location** in Settings. The list of Location types is stored on the `LOCATION` property type itself, in its `object_subtypes` metadata (the same list as a property set to "Multiple" object types), not as a category on each type. The location picker lists objects of those types; a component's location can also be the instrument it is attached to. |
+| The `LOCATION` property | Only on component types | On instrument and component types. The `LOCATION` property type is created the first time it is needed: when the first instrument or component type is created, or when a type is first set as Location. Setting an existing type as Instrument or Component in Settings adds `LOCATION` to it if it doesn't have it. |
 | Logbook entry type look | Shown by their description, in their color (metadata `color`) | Logbook entry types have a color (metadata `color`) and an optional icon (metadata `icon`). They are shown as icon + code (e.g. `🔥 BAKEOUT`) in the type list, the log type dropdown and the log entry list. Other types are shown by their code. An icon at the start of the description (saved by earlier versions of this branch) is still read, and it moves to the metadata when the type is saved in iLog. |
 | Property order of types | Every property in a section was saved with the same ordinal, so openBIS showed them in an arbitrary order (e.g. Name not first) | Each property gets its own ordinal in the order of the type creator, and iLog sorts by it when loading a type. Existing types keep the old ordinals until they are saved in iLog. |
 
@@ -21,7 +22,8 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
 
 
 - **Import Object Types**
-  - Marks existing openBIS types as Instrument, Component or Location, or removes them from iLog.
+  - Marks existing openBIS types as Instrument, Component or Location, or removes them from iLog. The "Imported as" column shows Location for the types in the `LOCATION` property's list.
+  - Setting a type as Instrument or Component adds the `LOCATION` property to it if missing. **This can create a duplicate:** if the lab already records where things are with another property (e.g. `ROOM`, `STORAGE` or the ELN storage properties), the type then has both, and iLog only uses `LOCATION`.
   - A warning lists Component types that lack the `LOCATION` property. Without it, components can't be added to an instrument.
 
 ### Other changes
@@ -53,7 +55,7 @@ The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existin
 ### Build, CI and tests
 
 - **Docker build:** the Docker image is built from a committed `package-lock.json` with `npm ci` on `node:24-alpine`, so builds are reproducible (merged to master via `fix/lockfile-dockerfile`).
-- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 31 unit tests with a fake openBIS. The tests cover type categories, the login session handling, file uploads and type ancestors, and run with `npx vitest run`.
+- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 40 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the login session handling, file uploads and type ancestors, and run with `npx vitest run`.
 - **CI:** a `test` stage runs the tests before the image is built. A failing test stops the build.
 
 ---
@@ -84,8 +86,9 @@ Lab 205's data stays where it is: nothing is moved or deleted. The existing Inst
 
 1. **Settings → Import Object Types:**
    - Check that the instrument and component types show the right iLog type.
-   - Mark `ROOM` (and any other place types) as **Location**. Before, `ROOM` was hardcoded. Without this step, the location picker is empty.
+   - Mark `ROOM` (and any other place types) as **Location**. Before, `ROOM` was hardcoded. Without this step, the location picker is empty. This writes the list of Location types into the metadata of Lab 205's existing `LOCATION` property type; the property and its values on existing components are not changed.
    - Check that no warning about a missing `LOCATION` is shown.
+   - Instrument types now also have `LOCATION`. Lab 205's instrument types don't have it yet. To add it, remove each instrument type in Settings → Import Object Types and set it as Instrument again (this only changes the type's metadata, not its objects), or add the `LOCATION` property to the type in the Types page. Check first that the lab doesn't already record instrument locations in another property, to avoid a duplicate.
 2. **Types:** for each type, set the **default collection**:
    - instrument types: `/LAB205_EQUIPMENT/ILOG/INSTRUMENT_COLLECTION`;
    - component types: `/LAB205_EQUIPMENT/ILOG/COMPONENT_COLLECTION`;
@@ -123,8 +126,8 @@ The legacy `ILOG` / `ILOG_LOGBOOK` properties and the `collectionType` fallback 
 
 1. **Log in** to iLog with a Personal Access Token and choose the lab's instance.
 2. **Types:** define what the lab wants to track, in one of two ways:
-   - **Create types in iLog's Types page:** Instrument types, Component types (which automatically get `LOCATION`) and Logbook entry types (with a color and optional icon). Give each type a **default collection**.
-   - **Use existing openBIS types:** mark them in **Settings → Import Object Types** as Instrument or Component. If the warning shows a Component type without `LOCATION`, add the property in the Types page or the openBIS admin UI. Logbook entry types can only be created in iLog's Types page.
+   - **Create types in iLog's Types page:** Instrument and Component types (which automatically get `LOCATION`) and Logbook entry types (with a color and optional icon). Give each type a **default collection**.
+   - **Use existing openBIS types:** mark them in **Settings → Import Object Types** as Instrument or Component. iLog adds the `LOCATION` property to them if they don't have it. If the lab already records locations with another property, the type then has both (see [Admin features](#admin-features-settings-page)). Logbook entry types can only be created in iLog's Types page.
 3. **Locations:** in Settings → Import Object Types, mark the types whose objects are places (e.g. rooms) as **Location**.
 4. **Access:** iLog doesn't manage access. In the openBIS admin UI, give the lab's users (preferably a user group) a role on the spaces or projects holding the collections: **User** to create and edit, **Observer** for read-only.
 

@@ -16,10 +16,12 @@ import {
 } from "../eln/elnSettings";
 import {
   categoryMetadataKey,
+  componentCategory,
   getTypeCategory,
+  instrumentCategory,
   legacyCategoryMetadataKey,
-  locationCategory,
 } from "../shared/category";
+import { ensureLocationAssigned } from "./locationTypes";
 
 /**
  * Enable an object type in the ELN after it was created or updated, so it is shown in the ELN menus.
@@ -88,8 +90,8 @@ export async function getIlogObjectTypes(
   search: string = ""
 ): Promise<openbis.SampleType[]> {
   const allTypes = await getAllObjectTypes(api, search);
-  // Location types are only referenced by iLog objects, so they are not managed as iLog types
-  return allTypes.filter((type) => getTypeCategory(type) !== "" && getTypeCategory(type) !== locationCategory);
+  // Location types have no category: they are only referenced by iLog objects (see locationTypes.ts)
+  return allTypes.filter((type) => getTypeCategory(type) !== "");
 }
 
 /**
@@ -301,4 +303,9 @@ export async function setObjectTypeCategory(
   const props = new openbis.SynchronousOperationExecutionOptions();
   props.setExecuteInOrder(true);
   await api.executeOperations([new openbis.UpdateSampleTypesOperation([update])], props);
+
+  // Instruments and components have a location
+  if (category === instrumentCategory || category === componentCategory) {
+    await ensureLocationAssigned(api, sampleType);
+  }
 }

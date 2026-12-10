@@ -23,7 +23,7 @@ import { useGetVocabulary } from "../../apis/vocabulary/useGetVocabulary";
 import { useGetObjectByPermId } from "../../apis/object/useGetObjectByPermId";
 import { useGetObjectsByCode } from "../../apis/object/useGetObject";
 import { useGetAllObjects } from "../../apis/object/useGetAllObjects";
-import { getSampleCategory, locationCategory } from "../../apis/shared/category";
+import { useGetLocationTypeCodes } from "../../apis/type/useGetLocationTypeCodes";
 import { Editor } from "@monaco-editor/react";
 import { ComponentListPropertyEditor } from "./ComponentListPropertyEditor";
 import { RichTextEditor } from "../shared/RichTextEditor";
@@ -39,8 +39,9 @@ const LocationPicker: React.FC<{
   hint?: string;
 }> = ({ propertyCode, selectedPermId, onSelectionChange, isReadOnly, hint }) => {
   const allObjectsResult = useGetAllObjects();
+  const locationTypeCodes = useGetLocationTypeCodes();
   const locations = (allObjectsResult.data ?? []).filter(
-    (o) => getSampleCategory(o) === locationCategory
+    (o) => !!locationTypeCodes.data?.has(o.getType().getCode())
   );
   const hasNoLocations = allObjectsResult.isSuccess && locations.length === 0;
 
@@ -52,7 +53,7 @@ const LocationPicker: React.FC<{
         ? "No locations available. An admin can mark the types of places (e.g. rooms) as Location on the Settings page."
         : hint}
       isDisabled={isReadOnly}
-      isLoading={allObjectsResult.isLoading}
+      isLoading={allObjectsResult.isLoading || locationTypeCodes.isLoading}
       selectedKey={selectedPermId || null}
       defaultItems={locations}
       onSelectionChange={(key) => onSelectionChange(key ? String(key) : "")}
@@ -99,6 +100,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
   isComponent,
   isReadOnly,
 }) => {
+  const locationTypeCodes = useGetLocationTypeCodes();
   if (propertyCode === "LOCATION") {
     if (isComponent) {
       let linkedPermId: string | undefined;
@@ -121,7 +123,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
 
       const linkedData = looksLikePermId ? linkedByPermIdQuery.data ?? undefined : linkedByCodeQuery.data?.[0];
       const linkedIsLoading = looksLikePermId ? linkedByPermIdQuery.isLoading : linkedByCodeQuery.isLoading;
-      const isLocation = !!linkedData && getSampleCategory(linkedData) === locationCategory;
+      const isLocation = !!linkedData && !!locationTypeCodes.data?.has(linkedData.getType().getCode());
 
       // Still resolving what the current value points to - avoid flashing the
       // wrong branch (instrument link vs. location picker) while that's unknown.

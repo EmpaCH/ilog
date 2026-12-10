@@ -21,7 +21,10 @@ const fakeType = (metadata: Record<string, string>, propertyCodes: string[] = []
 describe("getCategoryFromMetadata", () => {
   test("reads the category key", () => {
     expect(getCategoryFromMetadata({ category: instrumentCategory })).toBe(instrumentCategory);
-    expect(getCategoryFromMetadata({ category: locationCategory })).toBe(locationCategory);
+  });
+
+  test("ignores a Location category, since Location types are listed on the LOCATION property", () => {
+    expect(getCategoryFromMetadata({ category: locationCategory })).toBe("");
   });
 
   test("falls back to the legacy collectionType key", () => {

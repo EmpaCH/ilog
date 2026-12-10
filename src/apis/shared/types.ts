@@ -1,5 +1,6 @@
 
 import { PropertyTypesSchema, ObjectTypeDefinition } from "../type/commonType";
+import { LocalObjectPropertyType } from "../propertyType/commonPropertyType";
 import {
   componentCategory,
   instrumentCategory,
@@ -34,27 +35,39 @@ export const EMPTY_TYPE_DEFINITION: ObjectTypeDefinition = {
   category: "",
 };
 
+export const LOCATION_PROPERTY_CODE = "LOCATION";
+
+// The LOCATION property of instruments and components. It points to a location object (e.g. a
+// room), or for a component to the instrument it is attached to. Which object types are locations
+// is stored in its object_subtypes metadata, edited with "Set as Location" in the Settings
+// (see apis/type/locationTypes.ts).
+export const locationPropertyType: LocalObjectPropertyType = {
+  code: LOCATION_PROPERTY_CODE,
+  type: "local",
+  multivalued: false,
+  dataType: "OBJECT",
+  objectType: "",
+  label: "Location",
+  description: "Location",
+  metadata: null,
+};
+
 // Component schema
 export const COMPONENT_SCHEMA: PropertyTypesSchema = {
   ...iLogBaseSchema,
   [iLogGeneralInfoGroup]: [
     ...iLogBaseSchema[iLogGeneralInfoGroup],
-    {
-      code: "LOCATION",
-      type: "local",
-      multivalued: false,
-      dataType: "OBJECT",
-      objectType: "",
-      label: "Location",
-      description: "Location",
-      metadata: null,
-    },
+    locationPropertyType,
   ],
 };
 
 // Instrument schema
 export const INSTRUMENT_SCHEMA: PropertyTypesSchema = {
   ...iLogBaseSchema,
+  [iLogGeneralInfoGroup]: [
+    ...iLogBaseSchema[iLogGeneralInfoGroup],
+    locationPropertyType,
+  ],
   ["Components"]: [],
 };
 

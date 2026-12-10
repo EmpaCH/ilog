@@ -10,6 +10,8 @@ import {
   TableCell,
 } from "@heroui/react";
 import SearchIcon from "@mui/icons-material/Search";
+import openbis from "@openbis/openbis.esm";
+import { useGetLocationTypeCodes } from "../../apis/type/useGetLocationTypeCodes";
 import { useGetAllObjectTypes } from "../../apis/type/useGetAllObjectTypes";
 import { useRemoveObjectTypeFromIlog } from "../../apis/type/useRemoveObjectTypeFromIlog";
 import { useSetObjectTypeCategory } from "../../apis/type/useSetObjectTypeCategory";
@@ -29,16 +31,16 @@ const initialFilterState: Record<string, string> = { [generalListFilter]: "" };
 // Categories that can be set on this page (logbook entry types are managed in the type creator)
 const importableCategories = [instrumentCategory, componentCategory, locationCategory];
 
-const isImportedToIlog = (type: any): boolean =>
-  importableCategories.includes(getTypeCategory(type));
-
-const getIlogType = (type: any): string | undefined => {
-  const category = getTypeCategory(type);
-  return importableCategories.includes(category) ? categoryLabels[category] : "-";
-}
-
 export const ImportTypesToIlog: React.FC = () => {
   const allObjectTypes = useGetAllObjectTypes();
+  const locationTypeCodes = useGetLocationTypeCodes();
+  // Location is not a category on the type but a list on the LOCATION property type
+  const categoryOf = (type: openbis.SampleType): string =>
+    getTypeCategory(type) || (locationTypeCodes.data?.has(type.getCode()) ? locationCategory : "");
+  const isImportedToIlog = (type: openbis.SampleType): boolean =>
+    importableCategories.includes(categoryOf(type));
+  const getIlogType = (type: openbis.SampleType): string =>
+    isImportedToIlog(type) ? categoryLabels[categoryOf(type)] : "-";
   const removeMutation = useRemoveObjectTypeFromIlog();
   const categoryMutation = useSetObjectTypeCategory();
   const [selectedKeys, setSelectedKeys] = useState<Set<string> | "all">(new Set());
@@ -75,9 +77,9 @@ export const ImportTypesToIlog: React.FC = () => {
 
   const canRemove = selectedTypes.length > 0 && selectedTypes.every((t) => isImportedToIlog(t));
   // Setting a category is only useful for types that don't have it yet
-  const canSetInstrument = selectedTypes.some((t) => getTypeCategory(t) !== instrumentCategory);
-  const canSetComponent = selectedTypes.some((t) => getTypeCategory(t) !== componentCategory);
-  const canSetLocation = selectedTypes.some((t) => getTypeCategory(t) !== locationCategory);
+  const canSetInstrument = selectedTypes.some((t) => categoryOf(t) !== instrumentCategory);
+  const canSetComponent = selectedTypes.some((t) => categoryOf(t) !== componentCategory);
+  const canSetLocation = selectedTypes.some((t) => categoryOf(t) !== locationCategory);
 
   const onClear = React.useCallback(() => {
     Object.keys(filter).forEach(key => {
@@ -204,7 +206,7 @@ export const ImportTypesToIlog: React.FC = () => {
                       size="sm"
                       color="secondary"
                       variant="light"
-                      isDisabled={getTypeCategory(type) === instrumentCategory}
+                      isDisabled={categoryOf(type) === instrumentCategory}
                       onPress={() => categoryMutation.mutate({ codes: [type.getCode()], category: instrumentCategory })}
                     >
                       Set as Instrument
@@ -213,7 +215,7 @@ export const ImportTypesToIlog: React.FC = () => {
                       size="sm"
                       color="warning"
                       variant="light"
-                      isDisabled={getTypeCategory(type) === componentCategory}
+                      isDisabled={categoryOf(type) === componentCategory}
                       onPress={() => categoryMutation.mutate({ codes: [type.getCode()], category: componentCategory })}
                     >
                       Set as Component
@@ -222,7 +224,7 @@ export const ImportTypesToIlog: React.FC = () => {
                       size="sm"
                       color="success"
                       variant="light"
-                      isDisabled={getTypeCategory(type) === locationCategory}
+                      isDisabled={categoryOf(type) === locationCategory}
                       onPress={() => categoryMutation.mutate({ codes: [type.getCode()], category: locationCategory })}
                     >
                       Set as Location
