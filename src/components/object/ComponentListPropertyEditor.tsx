@@ -18,6 +18,7 @@ import {
   TableCell,
   Textarea,
 } from "@heroui/react";
+import { Link } from "@tanstack/react-router";
 import ChevronDownIcon from "@mui/icons-material/ExpandMore";
 import SearchIcon from "@mui/icons-material/Search";
 import openbis from "@openbis/openbis.esm";
@@ -468,10 +469,26 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
         </TableRow>
       );
     }
+    // The row itself toggles the selection, so the link must not pass the press on to it
+    const stop = (event: React.SyntheticEvent) => event.stopPropagation();
     return (
       <TableRow key={component.getPermId().getPermId()}>
         {previewCell}
-        <TableCell>{component.getProperty("NAME")}</TableCell>
+        <TableCell>
+          <Link
+            to="/objects/creator"
+            search={{ mode: "view", permid: permId } as any}
+            // While editing, open it in a new tab so unsaved changes here are kept
+            target={isReadOnly ? undefined : "_blank"}
+            className="text-blue-600 hover:underline"
+            onPointerDown={stop}
+            onMouseDown={stop}
+            onClick={stop}
+            onKeyDown={stop}
+          >
+            {component.getProperty("NAME") || component.getCode()}
+          </Link>
+        </TableCell>
         <TableCell>{component.getType().getCode()}</TableCell>
         <TableCell>
           {isSelected ? (
