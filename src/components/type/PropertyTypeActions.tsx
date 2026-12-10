@@ -29,12 +29,15 @@ export const propertyTypeEditorReducer = (
     case "SET_CODE":
       return { ...state, code: action.payload };
     case "SET_DATA_TYPE": {
-      if (action.payload === "OBJECT") {
-        return { ...state, dataType: action.payload };
-      }
-      // Only OBJECT properties can be restricted to object types
       const metadata = { ...(state.metadata || {}) };
-      delete metadata[OBJECT_SUBTYPES_KEY];
+      // Only OBJECT properties can be restricted to object types
+      if (action.payload !== "OBJECT") {
+        delete metadata[OBJECT_SUBTYPES_KEY];
+      }
+      // Only VARCHAR properties have a widget
+      if (action.payload !== "VARCHAR") {
+        delete metadata[CUSTOM_WIDGET_KEY];
+      }
       return { ...state, dataType: action.payload, metadata };
     }
     case "SET_OBJECT_TYPE":

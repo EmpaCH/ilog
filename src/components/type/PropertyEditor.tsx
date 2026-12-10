@@ -337,20 +337,23 @@ export const PropertyEditor = ({
           >
             Multivalued
           </Checkbox>
-          <Select
-            label="Widget"
-            onChange={(value) =>
-              dispatch({
-                type: "SET_WIDGET",
-                payload: { widget: value.target.value },
-              })
-            }
-            selectedKeys={[state.metadata?.[CUSTOM_WIDGET_KEY] || ""]}
-          >
-            {CUSTOM_WIDGETS.map((widget) => (
-              <SelectItem key={widget}>{widget}</SelectItem>
-            ))}
-          </Select>
+          {/* Only text properties have a widget: IMAGE shows an image upload instead of a text box */}
+          {state.dataType === "VARCHAR" && (
+            <Select
+              label="Widget"
+              onChange={(value) =>
+                dispatch({
+                  type: "SET_WIDGET",
+                  payload: { widget: value.target.value },
+                })
+              }
+              selectedKeys={[state.metadata?.[CUSTOM_WIDGET_KEY] || ""]}
+            >
+              {CUSTOM_WIDGETS.map((widget) => (
+                <SelectItem key={widget}>{widget}</SelectItem>
+              ))}
+            </Select>
+          )}
         </div>
       </CardBody>
     </Card>
