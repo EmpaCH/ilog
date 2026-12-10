@@ -12,7 +12,8 @@ Until now iLog only worked with the Lab 205 setup in openBIS: fixed space, proje
 | Instruments and components | Fixed `INSTRUMENT_COLLECTION` / `COMPONENT_COLLECTION` | Any collection. When creating an object, the user picks the collection. Each type can have a **default collection** (type metadata `defaultCollection`), which is filled in automatically. |
 | Type category (Instrument / Component / Logbook entry) | Type metadata `collectionType = INSTRUMENT_COLLECTION` etc. | Type metadata `category = INSTRUMENT \| COMPONENT \| LOGBOOK_ENTRY \| LOCATION`. The old `collectionType` key is still read, and it is replaced by `category` when the type is saved in iLog. |
 | Locations | Only objects of the hardcoded type `ROOM` | Any type marked as **Location** in Settings. The location picker lists objects of those types. |
-| Logbook entry type look | – | Logbook entry types have a color (metadata `color`) and an optional icon (prefixed to the description). Types without a description are shown by their code. |
+| Logbook entry type look | Shown by their description, in their color (metadata `color`) | Logbook entry types have a color (metadata `color`) and an optional icon (metadata `icon`). They are shown as icon + code (e.g. `🔥 BAKEOUT`) in the type list, the log type dropdown and the log entry list. Other types are shown by their code. An icon at the start of the description (saved by earlier versions of this branch) is still read, and it moves to the metadata when the type is saved in iLog. |
+| Property order of types | Every property in a section was saved with the same ordinal, so openBIS showed them in an arbitrary order (e.g. Name not first) | Each property gets its own ordinal in the order of the type creator, and iLog sorts by it when loading a type. Existing types keep the old ordinals until they are saved in iLog. |
 
 ### Admin features (Settings page)
 
@@ -37,7 +38,9 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
 - **Object pages are opened by permId:** object and history page addresses use `permid=…` instead of `objectcode=…`, because codes are only unique within a space or collection. Old bookmarks with `objectcode=` no longer open the object.
 - **Logbook list:** a spinner is shown while loading, and the reason is shown when the logbook can't be used, instead of an empty table.
 - **Type lists:** all type lists refresh after creating, changing or deleting a type.
-- **Small UI fixes:** help text below form fields is left-aligned, and the row buttons in the type table are right-aligned.
+- **Collection pickers** show collections as "Name (identifier)", sorted by name, with unnamed collections first.
+- **Renamed columns:** "iLog Type" is now "Category" in the object and type lists and "Imported as" in Import Object Types; the type list's "Code" column is now "Name"; the trashcan's "Category" column is now "Kind".
+- **Light mode only:** iLog no longer switches to dark colors when the browser or OS is in dark mode.
 
 ### Removed
 
@@ -96,7 +99,8 @@ Lab 205's data stays where it is: nothing is moved or deleted. The existing Inst
    - instrument types: `/LAB205_EQUIPMENT/ILOG/INSTRUMENT_COLLECTION`;
    - component types: `/LAB205_EQUIPMENT/ILOG/COMPONENT_COLLECTION`.
 
-   Otherwise users have to pick the collection each time they create an object. Saving a type here also switches it to the new `category` key (see the rollback limitation above) and registers it in the ELN menus.
+   Otherwise users have to pick the collection each time they create an object. Saving a type here also switches it to the new `category` key (see the rollback limitation above), registers it in the ELN menus, and fixes its property order (so Name is shown first).
+5. **Logbook Types:** open and save each logbook entry type once as well. This fixes its property order and, if it has an icon at the start of its description, moves the icon to the `icon` metadata.
 
 ### Check
 
@@ -148,6 +152,7 @@ The legacy `ILOG` / `ILOG_LOGBOOK` properties and the `collectionType` fallback 
 2. **Remove the Lab 205 leftovers**, only after the migration:
    - hiding the `ILOG` / `ILOG_LOGBOOK` properties;
    - the `collectionType` fallback (first save each Lab 205 type once in the new version, so they all have `category`);
+   - reading the logbook type icon from the start of the description (once every logbook entry type has been saved, so the icon is only in the metadata);
    - the `IMAGES` dataset type handling in image display.
 3. **Dependencies and vulnerabilities**, in their own branch:
    - `npm audit` reports 35 vulnerabilities (6 critical), including `dompurify`, which is shipped in the app.
