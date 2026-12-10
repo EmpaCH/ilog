@@ -206,6 +206,55 @@ export async function updateObject(
 }
 
 /**
+ * Attach components to an instrument and detach them, by setting or clearing their LOCATION.
+ * Only objects of component types are changed, so other objects selected in the instrument's
+ * object properties (e.g. persons, rooms) are left alone. A component is only detached if it is
+ * still attached to this instrument, not if it has been moved elsewhere in the meantime.
+ * @param api - The OpenBIS JavaScript facade instance.
+ * @param instrumentPermId - The permId of the instrument.
+ * @param attach - PermIds of the objects added to the instrument.
+ * @param detach - PermIds of the objects removed from the instrument.
+ */
+export async function updateComponentLocations(
+  api: openbis.OpenBISJavaScriptFacade,
+  instrumentPermId: string,
+  { attach = [], detach = [] }: { attach?: string[]; detach?: string[] },
+): Promise<void> {
+  const permIds = [...new Set([...attach, ...detach])];
+  if (permIds.length === 0) {
+    return;
+  }
+  const fo = new openbis.SampleFetchOptions();
+  fo.withType();
+  fo.withProperties();
+  const samples = await api.getSamples(permIds.map((id) => new openbis.SamplePermId(id)), fo);
+
+  const updates: openbis.SampleUpdate[] = [];
+  for (const permId of permIds) {
+    const sample = samples[permId];
+    if (!sample || getSampleCategory(sample) !== componentCategory) {
+      continue;
+    }
+    const isAttached = sample.getProperty("LOCATION") === instrumentPermId;
+    let location: string | null | undefined;
+    if (attach.includes(permId)) {
+      location = isAttached ? undefined : instrumentPermId;
+    } else if (isAttached) {
+      location = null;
+    }
+    if (location !== undefined) {
+      const update = new openbis.SampleUpdate();
+      update.setSampleId(new openbis.SamplePermId(permId));
+      update.setProperty("LOCATION", location);
+      updates.push(update);
+    }
+  }
+  if (updates.length > 0) {
+    await api.updateSamples(updates);
+  }
+}
+
+/**
  * Delete an object.
  * @param api - The OpenBIS JavaScript facade instance.
  * @param sampleId - The ID of the object to delete.

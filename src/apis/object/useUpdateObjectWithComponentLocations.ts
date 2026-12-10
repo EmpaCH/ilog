@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { updateObject } from './objectAPI';
+import { updateComponentLocations, updateObject } from './objectAPI';
 import { useContext } from 'react';
 import { AuthContext } from '../../context/auth/authContext';
 import { GET_ALL_ILOG_OBJECTS_QUERY_PREFIX } from './useGetIlogObjects';
@@ -33,52 +33,29 @@ export const useUpdateObjectWithComponentLocations = () => {
     }: UpdateObjectWithComponentLocationsParams) => {
       // First, update the main object
       const mainObjectResult = await updateObject(apiFacade, sampleId, properties);
-      // Find component list properties that have changed
-      const componentUpdates: Array<{ componentPermId: string; shouldSetLocation: boolean }> = [];
-
+      // Objects added to and removed from the instrument's object properties. The instrument's own
+      // LOCATION (e.g. a room) is not a component list; updateComponentLocations only changes
+      // objects that are components.
+      const attach: string[] = [];
+      const detach: string[] = [];
       for (const [propertyKey, newValue] of Object.entries(properties)) {
+        if (propertyKey === "LOCATION") {
+          continue;
+        }
         const oldValue = previousProperties[propertyKey];
-
-        // Check if this is a component list property (contains permIds)
         if (isComponentListProperty(newValue) || isComponentListProperty(oldValue)) {
           const oldComponents = normalizeToArray(oldValue);
           const newComponents = normalizeToArray(newValue);
-
-          // Find added components (should set location)
-          const addedComponents = newComponents.filter(comp => !oldComponents.includes(comp));
-          addedComponents.forEach(permId => {
-            componentUpdates.push({ componentPermId: permId, shouldSetLocation: true });
-          });
-
-          // Find removed components (should clear location)
-          const removedComponents = oldComponents.filter(comp => !newComponents.includes(comp));
-          removedComponents.forEach(permId => {
-            componentUpdates.push({ componentPermId: permId, shouldSetLocation: false });
-          });
+          attach.push(...newComponents.filter(comp => !oldComponents.includes(comp)));
+          detach.push(...oldComponents.filter(comp => !newComponents.includes(comp)));
         }
       }
 
-      // Update component locations (don't let component update failures affect main object update)
+      // Don't let component update failures affect the main object update
       try {
-        const componentUpdatePromises = componentUpdates.map(async ({ componentPermId, shouldSetLocation }) => {
-          try {
-            // Create a sample ID from the permId
-            const componentSampleId = new openbis.SamplePermId(componentPermId);
-            // Update the component's LOCATION property
-            const locationValue = shouldSetLocation ? objectPermId : undefined;
-            await updateObject(apiFacade, componentSampleId, {
-              LOCATION: locationValue,
-            });
-          } catch (error) {
-            console.warn(`Failed to update location for component ${componentPermId}:`, error);
-            // Don't rethrow - continue with other components
-          }
-        });
-        // Wait for all component updates to complete
-        await Promise.all(componentUpdatePromises);
+        await updateComponentLocations(apiFacade, objectPermId, { attach, detach });
       } catch (error) {
         console.warn('Error during component updates:', error);
-        // Don't rethrow - main object update should still succeed
       }
       return mainObjectResult;
     },

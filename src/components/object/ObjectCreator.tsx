@@ -45,7 +45,7 @@ import {
 } from "../../apis/shared/category";
 import { stripVocabularyName } from "../../apis/shared/common";
 import { useGetPropertyTypes } from "../../apis/propertyType/useGetPropertyTypes";
-import { OBJECT_SUBTYPES_KEY } from "../../apis/propertyType/commonPropertyType";
+import { updateComponentLocations } from "../../apis/object/objectAPI";
 import {
   PropertyTypesSchema,
   ObjectTypeDefinition,
@@ -332,21 +332,15 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
     }
   }, [objectTypes.status, objectTypes.data]);
 
-  const updateComponentLocations = async (instrumentPermId: string) => {
+  // Attach the objects selected in the instrument's object properties; only components are changed
+  const attachSelectedComponents = async (instrumentPermId: string) => {
     if (!Object.keys(selectedComponentsByProperty).length || !apiFacade) {
       return;
     }
-
     try {
-      for (const permIds of Object.values(selectedComponentsByProperty)) {
-        for (const permId of permIds) {
-          const sampleId = new openbis.SamplePermId(permId);
-          const updateObj = new openbis.SampleUpdate();
-          updateObj.setSampleId(sampleId);
-          updateObj.setProperty("LOCATION", instrumentPermId);
-          await apiFacade.updateSamples([updateObj]);
-        }
-      }
+      await updateComponentLocations(apiFacade, instrumentPermId, {
+        attach: Object.values(selectedComponentsByProperty).flat(),
+      });
     } catch (err: any) {
       console.error("Error updating component locations:", err);
       throw err;
@@ -443,7 +437,7 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
               try {
                 const instrumentPermId = openbisSample?.getPermId().getPermId();
                 if (instrumentPermId) {
-                  await updateComponentLocations(instrumentPermId);
+                  await attachSelectedComponents(instrumentPermId);
                 }
                 handleMessage("Instrument updated successfully! Component locations have been updated.", true, true);
               } catch (err: any) {
@@ -492,7 +486,7 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
             // If this is an instrument and we have selected components, update their locations
             const updatesComponents = state.category === instrumentCategory && Object.keys(selectedComponentsByProperty).length > 0;
             if (updatesComponents) {
-              await updateComponentLocations(newPermId);
+              await attachSelectedComponents(newPermId);
             }
             try {
               if (selectedImageFile && apiFacade) {
@@ -940,32 +934,9 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
                 hiddenPropertyCodes={legacyIlogPropertyCodes}
                 currentObjectPermId={objectPermId}
                 onSelectedComponentsChange={(propertyCode, permIds) => {
-                  // Only track permIds for properties whose objectType belongs to the
-                  // component collection — this excludes person-type properties and
-                  // prevents updateComponentLocations from trying to set LOCATION on persons.
-                  const allProperties = Object.values(state.propertiesSchema).flat();
-                  const propertyDef = allProperties.find((p) => p.code === propertyCode);
-                  const objectTypeCode = (propertyDef as any)?.objectType;
-                  const resolveIsComponentType = (typeCode: string) =>
-                    getTypeCategory(objectTypes.data?.find((t) => t.getCode() === typeCode)) === componentCategory;
-
-                  let isComponentType: boolean;
-                  if (objectTypeCode && objectTypeCode !== "any") {
-                    // A single specific object type is assigned - resolve it directly.
-                    isComponentType = resolveIsComponentType(objectTypeCode);
-                  } else {
-                    // "All" object types are allowed - if the property is restricted to a
-                    // specific set of subtypes (the object_subtypes workaround), treat it as
-                    // a component property only when every allowed subtype is a component.
-                    // With no restriction at all we can't tell what it points at (could be
-                    // persons, logbook entries, etc.), so leave it untracked.
-                    const subtypesStr = (propertyDef as any)?.metadata?.[OBJECT_SUBTYPES_KEY] as string | undefined;
-                    const subtypeCodes = subtypesStr
-                      ? subtypesStr.split(",").map((s: string) => s.trim()).filter(Boolean)
-                      : [];
-                    isComponentType = subtypeCodes.length > 0 && subtypeCodes.every(resolveIsComponentType);
-                  }
-                  if (!isComponentType) return;
+                  // Track every object selection: whether a selected object is a component
+                  // (and gets the instrument as LOCATION) is decided by its type when saving,
+                  // so properties allowing "All" or "Multiple" object types work too.
                   setSelectedComponentsByProperty((prev) => ({
                     ...prev,
                     [propertyCode]: permIds,
