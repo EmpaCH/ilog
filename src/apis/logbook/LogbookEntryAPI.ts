@@ -4,33 +4,37 @@ import { setCollectionIds } from "../collection/collectionIdentifier";
 import { getTypeCategory, logbookEntryCategory } from "../shared/category";
 
 /**
- * Check whether a sample is a logbook entry, i.e. stored in the logbook collection.
- * The sample must have been fetched with its experiment.
+ * Check whether a sample is a logbook entry, i.e. an object of a logbook entry type.
+ * The sample must have been fetched with its type.
  * @param sample - The sample to check.
- * @param logbookCollection - The logbook collection identifier, e.g. "/SPACE/PROJECT/COLLECTION".
  */
-export function isLogbookEntry(sample: openbis.Sample, logbookCollection: string | null | undefined): boolean {
-  return !!logbookCollection
-    && sample.getExperiment()?.getIdentifier()?.getIdentifier() === logbookCollection;
+export function isLogbookEntry(sample: openbis.Sample): boolean {
+  return getTypeCategory(sample.getType()) === logbookEntryCategory;
 }
 
 /**
- * Get all logbook entries, i.e. all objects stored in the logbook collection.
+ * Get all logbook entries, i.e. all objects of logbook entry types, in any collection.
  * @param api - The OpenBIS JavaScript facade instance.
- * @param logbookCollection - The logbook collection identifier, e.g. "/SPACE/PROJECT/COLLECTION".
  * @returns A promise that resolves to an array of Sample objects.
  */
 export async function getAllLogbookEntries(
   api: openbis.OpenBISJavaScriptFacade,
-  logbookCollection: string,
 ): Promise<openbis.Sample[]> {
+  const types = await getLogbookEntryTypes(api);
+  if (types.length === 0) {
+    return [];
+  }
   const sc = new openbis.SampleSearchCriteria();
-  sc.withExperiment().withIdentifier().thatEquals(logbookCollection);
+  sc.withOrOperator();
+  for (const type of types) {
+    sc.withType().withCode().thatEquals(type.getCode());
+  }
   const fo = new openbis.SampleFetchOptions();
   fo.withType();
   fo.withProperties();
   fo.withPropertiesHistory();
   fo.withParents().withProperties();
+  fo.withParents().withType();
   fo.withParents().withExperiment();
   fo.withRegistrator();
 
@@ -57,6 +61,7 @@ export async function getLogbookEntry(
   fo.withProperties();
   fo.withPropertiesHistory();
   fo.withParents().withProperties();
+  fo.withParents().withType();
   fo.withParents().withExperiment();
   fo.withRegistrator();
 
@@ -73,11 +78,11 @@ export async function getLogbookEntry(
 }
 
 /**
- * Create a new logbook entry in the logbook collection.
+ * Create a new logbook entry.
  * @param api - The OpenBIS JavaScript facade instance.
  * @param type - The logbook entry type.
  * @param properties - The logbook entry properties.
- * @param collectionIdentifier - The logbook collection identifier, e.g. "/SPACE/PROJECT/COLLECTION".
+ * @param collectionIdentifier - The collection to store the entry in, e.g. "/SPACE/PROJECT/COLLECTION".
  * @param parentPermIds - The permIds of the parent object and/or parent logbook entry.
  */
 export async function createLogbookEntry(

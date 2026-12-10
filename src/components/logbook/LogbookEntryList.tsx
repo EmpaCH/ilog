@@ -19,8 +19,6 @@ import { useDeleteLogbookEntry } from "../../apis/logbook/useDeleteLogbookEntry"
 import { isLogbookEntry } from "../../apis/logbook/LogbookEntryAPI";
 import { useGetObjectsByPermIds } from "../../apis/object/useGetObjectsByPermIds";
 import openbis from "@openbis/openbis.esm";
-import { useGetLogbookCollection } from "../../apis/logbook/useLogbookCollection";
-import { LogbookSetupNotice } from "./LogbookSetupNotice";
 import { colorMetadataKey } from "../../apis/shared/environment";
 import { getTypeDisplayName } from "../../apis/type/commonType";
 
@@ -29,7 +27,6 @@ export const LogbookEntryList = () => {
   const deletion = useDeleteLogbookEntry();
   const res = useGetAllLogbookEntries();
   const logbookEntries = res.data ? [...res.data] : [];
-  const logbookCollection = useGetLogbookCollection();
 
   const [state, dispatch] = useReducer(
     logbookEntryListLocalReducer,
@@ -46,7 +43,7 @@ export const LogbookEntryList = () => {
         for (const p of parents) {
           try {
             const perm = p.getPermId().getPermId();
-            if (!isLogbookEntry(p, logbookCollection.data)) {
+            if (!isLogbookEntry(p)) {
               ids.add(perm);
               break; // only need one per entry
             }
@@ -57,7 +54,7 @@ export const LogbookEntryList = () => {
       }
     }
     return Array.from(ids);
-  }, [logbookEntries, logbookCollection.data]);
+  }, [logbookEntries]);
 
   const componentsQuery = useGetObjectsByPermIds(componentPermIds);
 
@@ -185,7 +182,7 @@ export const LogbookEntryList = () => {
         for (const p of parents) {
           try {
             const perm = p.getPermId().getPermId();
-            const isLogbookParent = isLogbookEntry(p, logbookCollection.data);
+            const isLogbookParent = isLogbookEntry(p);
             if (isLogbookParent && !parentEntry) {
               parentEntry = p.getProperty("NAME") || p.getCode() || "";
             } else if (!isLogbookParent && !compPermId) {
@@ -216,18 +213,19 @@ export const LogbookEntryList = () => {
 
   const rows: LogbookEntryRow[] = [...logbookRows];
 
-  // Without a working logbook collection there are no entries to list, only explain why
-  if (logbookCollection.isError || (logbookCollection.isSuccess && !logbookCollection.data)) {
+  if (res.isError) {
     return (
       <>
         <h2>Logbook Entry List</h2>
-        <LogbookSetupNotice logbookCollection={logbookCollection} />
+        <p className="text-center mt-12 text-danger">
+          The logbook entries could not be loaded: {res.error.message.split(" (Context:")[0]}
+        </p>
       </>
     );
   }
 
-  // Wait for the logbook collection and its entries instead of showing an empty table meanwhile
-  if (logbookCollection.isPending || res.isLoading) {
+  // Wait for the entries instead of showing an empty table meanwhile
+  if (res.isLoading) {
     return (
       <>
         <h2>Logbook Entry List</h2>
@@ -241,11 +239,6 @@ export const LogbookEntryList = () => {
   return (
     <>
       <h2>Logbook Entry List</h2>
-      {logbookCollection.data && (
-        <p className="text-sm text-gray-500 text-left mb-2">
-          Logbook collection: {logbookCollection.data}
-        </p>
-      )}
       <List
         columns={columns}
         rows={rows}

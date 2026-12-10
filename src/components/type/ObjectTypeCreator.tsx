@@ -552,8 +552,16 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
               dispatch({ type: "SET_DESCRIPTION", payload: value })
             }
           />
-          {state.schema.category === logbookEntryCategory ? (
-            // Logbook entries are always stored in the logbook collection, so only their look is configured
+          <CollectionSelect
+            isReadOnly={mode === "view" && !isEditMode}
+            label="Default collection"
+            description="Optional. Preselected when creating objects of this type; can be changed per object."
+            value={state.schema.defaultCollection ?? ""}
+            onChange={(value) =>
+              dispatch({ type: "SET_DEFAULT_COLLECTION", payload: value })
+            }
+          />
+          {state.schema.category === logbookEntryCategory && (
             <div className="flex gap-4">
               <Input
                 id="icon"
@@ -581,16 +589,6 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
                 }
               />
             </div>
-          ) : (
-            <CollectionSelect
-              isReadOnly={mode === "view" && !isEditMode}
-              label="Default collection"
-              description="Optional. Preselected when creating objects of this type; can be changed per object."
-              value={state.schema.defaultCollection ?? ""}
-              onChange={(value) =>
-                dispatch({ type: "SET_DEFAULT_COLLECTION", payload: value })
-              }
-            />
           )}
           <Divider className="my-4" />
 

@@ -8,8 +8,8 @@ Until now iLog only worked with the Lab 205 setup in openBIS: fixed space, proje
 
 | | Before | Now |
 |---|---|---|
-| Logbook entries | Fixed collection `LOGBOOK_COLLECTION` (in `/LAB205_EQUIPMENT/ILOG`); entries recognised by the `ILOG_LOGBOOK` property | One logbook collection per instance, chosen by an admin in **Settings**. It is stored as `ilogLogbookCollection` in the ELN settings (`/ELN_SETTINGS/GENERAL_ELN_SETTINGS`). Entries are recognised by being in that collection. |
-| Instruments and components | Fixed `INSTRUMENT_COLLECTION` / `COMPONENT_COLLECTION` | Any collection. When creating an object, the user picks the collection. Each type can have a **default collection** (type metadata `defaultCollection`), which is filled in automatically. |
+| Logbook entries | Fixed collection `LOGBOOK_COLLECTION` (in `/LAB205_EQUIPMENT/ILOG`); entries recognised by the `ILOG_LOGBOOK` property | Any collection, like instruments and components (see the next row). Entries are recognised by their type: every object of a logbook entry type is listed in the logbook, whatever collection it is in. |
+| Instruments, components and logbook entries | Fixed `INSTRUMENT_COLLECTION` / `COMPONENT_COLLECTION` / `LOGBOOK_COLLECTION` | Any collection. When creating an object or a logbook entry, the user picks the collection. Each type can have a **default collection** (type metadata `defaultCollection`), which is filled in automatically. |
 | Type category (Instrument / Component / Logbook entry) | Type metadata `collectionType = INSTRUMENT_COLLECTION` etc. | Type metadata `category = INSTRUMENT \| COMPONENT \| LOGBOOK_ENTRY \| LOCATION`. The old `collectionType` key is still read, and it is replaced by `category` when the type is saved in iLog. |
 | Locations | Only objects of the hardcoded type `ROOM` | Any type marked as **Location** in Settings. The location picker lists objects of those types. |
 | Logbook entry type look | Shown by their description, in their color (metadata `color`) | Logbook entry types have a color (metadata `color`) and an optional icon (metadata `icon`). They are shown as icon + code (e.g. `🔥 BAKEOUT`) in the type list, the log type dropdown and the log entry list. Other types are shown by their code. An icon at the start of the description (saved by earlier versions of this branch) is still read, and it moves to the metadata when the type is saved in iLog. |
@@ -19,24 +19,17 @@ Until now iLog only worked with the Lab 205 setup in openBIS: fixed space, proje
 
 The **Settings** page (previously "Import") is only visible to openBIS instance admins, directly or through a user group.
 
-- **Logbook collection**
-  - Shows the current state: not set up; working, with the number of entries; or not found.
-  - An admin can choose an existing collection or create a new one. A new space, project and collection are created as needed, and a new space is added to the ELN inventory spaces.
-  - When changing the collection, the existing entries can be moved to the new one. The setting is only saved after the move succeeded.
-- **Logbook access**
-  - openBIS gives roles per space or project, not per collection. So access is given on the **project** of the logbook collection.
-  - Admins can give a user group or a single user the role Observer (view), User (view, create, edit) or Power user, and remove it again.
-  - Roles on the whole space are listed too, but are managed in openBIS.
+
 - **Import Object Types**
   - Marks existing openBIS types as Instrument, Component or Location, or removes them from iLog.
   - A warning lists Component types that lack the `LOCATION` property. Without it, components can't be added to an instrument.
 
 ### Other changes
 
-- **Admin-only areas:** the Types, Settings and Trashcan pages are hidden from users who are not openBIS admins (they couldn't use them anyway). Users without access to the logbook see a message asking them to contact an admin.
+- **Admin-only areas:** the Types, Settings and Trashcan pages are hidden from users who are not openBIS admins (they couldn't use them anyway).
 - **ELN integration:** types created or updated in iLog are registered in the ELN settings (`sampleTypeDefinitionsExtension`), so they appear in the ELN menus. Existing ELN configuration of a type is never overwritten. Deleting a type removes its entry.
 - **Object pages are opened by permId:** object and history page addresses use `permid=…` instead of `objectcode=…`, because codes are only unique within a space or collection. Old bookmarks with `objectcode=` no longer open the object.
-- **Logbook list:** a spinner is shown while loading, and the reason is shown when the logbook can't be used, instead of an empty table.
+- **Logbook list:** a spinner is shown while loading, and an error is shown when the entries can't be loaded, instead of an empty table.
 - **Type lists:** all type lists refresh after creating, changing or deleting a type.
 - **Collection pickers** show collections as "Name (identifier)", sorted by name, with unnamed collections first.
 - **Renamed columns:** "iLog Type" is now "Category" in the object and type lists and "Imported as" in Import Object Types; the type list's "Code" column is now "Name"; the trashcan's "Category" column is now "Kind".
@@ -89,18 +82,18 @@ Lab 205's data stays where it is: nothing is moved or deleted. The existing Inst
 
 ### Right after deployment (an admin, in iLog)
 
-1. **Settings → Logbook collection → Use existing collection:** choose `/LAB205_EQUIPMENT/ILOG/LOGBOOK_COLLECTION`. Do **not** move entries; it is the same collection. The section should then show the expected number of entries.
-2. **Settings → Access:** check who has a role on `/LAB205_EQUIPMENT/ILOG` or on the space `/LAB205_EQUIPMENT`. Anyone who used iLog before should already be covered. If not, give the lab's user group the **User** role.
-3. **Settings → Import Object Types:**
+1. **Settings → Import Object Types:**
    - Check that the instrument and component types show the right iLog type.
    - Mark `ROOM` (and any other place types) as **Location**. Before, `ROOM` was hardcoded. Without this step, the location picker is empty.
    - Check that no warning about a missing `LOCATION` is shown.
-4. **Types:** for each instrument and component type, set the **default collection**:
+2. **Types:** for each type, set the **default collection**:
    - instrument types: `/LAB205_EQUIPMENT/ILOG/INSTRUMENT_COLLECTION`;
-   - component types: `/LAB205_EQUIPMENT/ILOG/COMPONENT_COLLECTION`.
+   - component types: `/LAB205_EQUIPMENT/ILOG/COMPONENT_COLLECTION`;
+   - logbook entry types: `/LAB205_EQUIPMENT/ILOG/LOGBOOK_COLLECTION`.
 
-   Otherwise users have to pick the collection each time they create an object. Saving a type here also switches it to the new `category` key (see the rollback limitation above), registers it in the ELN menus, and fixes its property order (so Name is shown first).
-5. **Logbook Types:** open and save each logbook entry type once as well. This fixes its property order and, if it has an icon at the start of its description, moves the icon to the `icon` metadata.
+   Otherwise users have to pick the collection each time they create an object or entry. Saving a type here also switches it to the new `category` key (see the rollback limitation above), registers it in the ELN menus, and fixes its property order (so Name is shown first). For logbook entry types with an icon at the start of their description, it also moves the icon to the `icon` metadata.
+
+The existing entries in `LOGBOOK_COLLECTION` show up in the logbook without any setting, because they are of logbook entry types. Access stays as it is: users keep their openBIS roles on `/LAB205_EQUIPMENT`.
 
 ### Check
 
@@ -124,23 +117,21 @@ The legacy `ILOG` / `ILOG_LOGBOOK` properties and the `collectionType` fallback 
 - **openBIS:** an instance with the ELN installed, and the `ELN_PREVIEW` dataset type present.
 - **iLog deployment:** the iLog maintainers add the instance to [`src/config/instances.ts`](../src/config/instances.ts) (label and hostname) and redeploy iLog.
 - **An admin:** someone with the openBIS instance admin role.
-- **Collections:** the lab decides where instruments and components should live. Create these collections in openBIS (ELN or admin UI) first. iLog only creates the collection for the logbook.
+- **Collections:** the lab decides where instruments, components and logbook entries should live. Create these collections in openBIS (ELN or admin UI) first.
 
 ### Setup by the admin
 
 1. **Log in** to iLog with a Personal Access Token and choose the lab's instance.
-2. **Settings → Logbook collection:** create a new collection (e.g. space `MY_LAB`, project `ILOG`, collection `LOGBOOK`) or choose an existing one.
-3. **Settings → Access:** give the lab's user group the **User** role. Use **Observer** for read-only users. A user group is recommended over single users: new colleagues get access as soon as they are added to the group in openBIS.
-4. **Types:** define what the lab wants to track, in one of two ways:
-   - **Create types in iLog's Types page:** Instrument types, Component types (which automatically get `LOCATION`) and Logbook entry types (with a color and optional icon). Give each Instrument and Component type a **default collection**.
+2. **Types:** define what the lab wants to track, in one of two ways:
+   - **Create types in iLog's Types page:** Instrument types, Component types (which automatically get `LOCATION`) and Logbook entry types (with a color and optional icon). Give each type a **default collection**.
    - **Use existing openBIS types:** mark them in **Settings → Import Object Types** as Instrument or Component. If the warning shows a Component type without `LOCATION`, add the property in the Types page or the openBIS admin UI. Logbook entry types can only be created in iLog's Types page.
-5. **Locations:** in Settings → Import Object Types, mark the types whose objects are places (e.g. rooms) as **Location**.
-6. **Access to instruments and components:** iLog only manages access to the logbook. Users also need a role on the spaces or projects holding the instrument and component collections. Give it in openBIS.
+3. **Locations:** in Settings → Import Object Types, mark the types whose objects are places (e.g. rooms) as **Location**.
+4. **Access:** iLog doesn't manage access. In the openBIS admin UI, give the lab's users (preferably a user group) a role on the spaces or projects holding the collections: **User** to create and edit, **Observer** for read-only.
 
 ### For users
 
 - **Log in:** create a Personal Access Token in openBIS, then log in to iLog with it and the lab's instance.
-- **No access:** if the logbook says it can't be used, an admin has to give access (step 3 above).
+- **No access:** if entries or objects are missing or can't be created, an admin has to give access in openBIS (step 4 above).
 
 ---
 

@@ -27,7 +27,6 @@ import { usePreviewImages } from "../../apis/dataset/useDatasets";
 import { colorMetadataKey } from "../../apis/shared/environment";
 import { componentCategory, getSampleCategory, instrumentCategory } from "../../apis/shared/category";
 import { isLogbookEntry } from "../../apis/logbook/LogbookEntryAPI";
-import { useGetLogbookCollection } from "../../apis/logbook/useLogbookCollection";
 
 interface ComponentListPropertyEditorProps {
   dispatch: React.Dispatch<any>;
@@ -61,7 +60,6 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
   usedForLogentry,
 }) => {
   const { apiFacade } = useContext(AuthContext);
-  const logbookCollection = useGetLogbookCollection();
   // Always use the single cached getAll query — getIlogObjects and getObjectsOfType
   // both perform the same full searchSamples request anyway and only filter client-side.
   // Calling a different hook conditionally violates Rules of Hooks and causes the
@@ -414,7 +412,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
       if (parents.length > 0) {
         for (const p of parents) {
           try {
-            if (isLogbookEntry(p, logbookCollection.data) && !parentEntry) {
+            if (isLogbookEntry(p) && !parentEntry) {
               parentEntry = p.getProperty("NAME") || p.getCode() || "";
             }
             if (parentEntry) break;
