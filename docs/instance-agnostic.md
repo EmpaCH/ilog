@@ -33,6 +33,7 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
 - **Object pages are opened by permId:** object and history page addresses use `permid=…` instead of `objectcode=…`, because codes are only unique within a space or collection. Old bookmarks with `objectcode=` no longer open the object.
 - **Logbook list:** a spinner is shown while loading, and an error is shown when the entries can't be loaded, instead of an empty table.
 - **Type lists:** all type lists refresh after creating, changing or deleting a type.
+- **Derived types follow their parent:** saving a type in the Types page adds the properties it has to all types derived from it (children, grandchildren, …) that lack them. Before, derived types only got a copy of the parent's properties when they were created. Properties removed from a parent are not removed from derived types, since their objects may hold values. Existing derived types that already lack some of their parent's properties are fixed the next time the parent is saved.
 - **Collection pickers** show collections as "Name (identifier)", sorted by name, with unnamed collections first.
 - **Renamed columns:** "iLog Type" is now "Category" in the object and type lists and "Imported as" in Import Object Types; the type list's "Code" column is now "Name"; the trashcan's "Category" column is now "Kind".
 - **Light mode only:** iLog no longer switches to dark colors when the browser or OS is in dark mode.
@@ -55,7 +56,7 @@ The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existin
 ### Build, CI and tests
 
 - **Docker build:** the Docker image is built from a committed `package-lock.json` with `npm ci` on `node:24-alpine`, so builds are reproducible (merged to master via `fix/lockfile-dockerfile`).
-- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 44 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, the login session handling, file uploads and type ancestors, and run with `npx vitest run`.
+- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 48 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, derived types, the login session handling, file uploads and type ancestors, and run with `npx vitest run`.
 - **CI:** a `test` stage runs the tests before the image is built. A failing test stops the build.
 
 ---

@@ -197,8 +197,74 @@ export async function updateObjectType(
     const sampleTypeUpdateOperation = new openbis.UpdateSampleTypesOperation(updateOps);
     await api.executeOperations([sampleTypeUpdateOperation], props);
   }
+
+  // Types derived from this one get the properties it gained
+  const subtypeUpdates = planSubtypePropertyAdditions(otd, existingObjectTypes);
+  if (subtypeUpdates.length > 0) {
+    await api.executeOperations([new openbis.UpdateSampleTypesOperation(subtypeUpdates)], props);
+  }
+
   // Also enables types that were created before iLog registered them in the ELN
   await enableObjectTypeInEln(api, otd.code.toUpperCase());
+}
+
+/**
+ * Plan adding a type's properties to all types derived from it (its children, their children,
+ * ...), which only get a copy of the parent's properties when they are created. Each property a
+ * derived type lacks is added in the same section as in the parent, after the derived type's own
+ * properties. Properties are never removed from derived types: their objects may hold values.
+ * @param parent - The parent type as it is saved.
+ * @param allTypes - All object types, fetched with their property assignments.
+ * @returns One update per derived type that lacks properties.
+ */
+export function planSubtypePropertyAdditions(
+  parent: ObjectTypeDefinition,
+  allTypes: openbis.SampleType[],
+): openbis.SampleTypeUpdate[] {
+  const parentCode = parent.code.toUpperCase();
+  // Derived types: every type whose chain of base types leads to the parent
+  const baseTypeByCode = new Map(
+    allTypes.map((t) => [t.getCode(), t.getMetaData()?.["baseType"]?.toUpperCase()])
+  );
+  const isDescendant = (code: string): boolean => {
+    const seen = new Set<string>();
+    let base = baseTypeByCode.get(code);
+    // `seen` guards against a cycle in badly edited metadata
+    while (base && !seen.has(base)) {
+      if (base === parentCode) return true;
+      seen.add(base);
+      base = baseTypeByCode.get(base);
+    }
+    return false;
+  };
+
+  const parentProperties = Object.entries(parent.propertyTypes).flatMap(([section, properties]) =>
+    properties.map((property) => ({ code: property.code.toUpperCase(), section }))
+  );
+
+  const updates: openbis.SampleTypeUpdate[] = [];
+  for (const type of allTypes) {
+    if (type.getCode() === parentCode || !isDescendant(type.getCode())) continue;
+    const assignments = type.getPropertyAssignments() ?? [];
+    const assigned = new Set(assignments.map((a) => a.getPropertyType()?.getCode()));
+    const missing = parentProperties.filter((p) => !assigned.has(p.code));
+    if (missing.length === 0) continue;
+
+    let ordinal = Math.max(0, ...assignments.map((a) => a.getOrdinal() ?? 0));
+    const creations = missing.map(({ code, section }) => {
+      const creation = new openbis.PropertyAssignmentCreation();
+      creation.setPropertyTypeId(new openbis.PropertyTypePermId(code));
+      creation.setSection(section);
+      creation.setOrdinal(++ordinal);
+      creation.setShowInEditView(true);
+      return creation;
+    });
+    const update = new openbis.SampleTypeUpdate();
+    update.setTypeId(type.getPermId());
+    update.getPropertyAssignments().add(creations);
+    updates.push(update);
+  }
+  return updates;
 }
 
 /**
