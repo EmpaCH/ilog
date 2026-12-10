@@ -193,7 +193,9 @@ export async function updateObject(
     } else if (Array.isArray(value) && value.length === 1) {
       updateObj.setProperty(key, value[0]);
     } else if (Array.isArray(value) && value.length > 1) {
-      updateObj.setProperty(key, value.join(','));
+      // Multivalued properties take a list. A comma-joined string would be read as one value,
+      // e.g. a single object whose permId is "A,B", which doesn't exist.
+      updateObj.setProperty(key, value);
     } else if (value === "" || value === undefined || value === null) {
       updateObj.setProperty(key, null);
     } else {
