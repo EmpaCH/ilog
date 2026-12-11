@@ -454,7 +454,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
           <RadioGroup
             isRequired
             isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
-            label="What is this object type?"
+            label="What is this type's category?"
             orientation="horizontal"
             style={{ textAlign: "left", justifyContent: "flex-start", marginBottom: "15px" }}
             value={state.schema.category || ""}

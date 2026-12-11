@@ -710,7 +710,7 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
                   <RadioGroup
                     isRequired
                     isDisabled={mode === "edit" || (mode === "view" && !isEditMode)}
-                    label="What is the base type of this object?"
+                    label="What is this object's category?"
                     orientation="horizontal"
                     style={{ textAlign: "left", justifyContent: "flex-start", marginBottom: "15px" }}
                     value={state.category}
