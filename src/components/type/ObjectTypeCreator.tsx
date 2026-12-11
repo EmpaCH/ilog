@@ -480,7 +480,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
 
           <Autocomplete
             isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
-            label="Does it have a parent?"
+            label="Does it have an ancestor?"
             placeholder="Type to search..."
             className="form-field"
             selectedKey={state.schema.baseType || null}
