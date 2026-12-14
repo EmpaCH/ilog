@@ -520,20 +520,31 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
     }
   }
 
-  const onClear = (ms: number) => {
-    if (mode === "edit") {
-      dispatch({ type: "RESET", payload: objectTemplate });
-    } else {
-      dispatch({ type: "CLEAR" });
-      setTimeout(() => {
-        localDispatch({ type: "CLEAR" });
-      }, ms);
-    }
-    // Clear the selected image and AFS file as well
+  // Drop unsaved choices that are kept outside the form state: files to upload or delete, and selected components
+  const clearPendingChanges = () => {
     setSelectedImageFile(null);
     setSelectedAfsFiles([]);
     setPendingAfsDeletes([]);
     setAfsTargetDir("");
+    setSelectedComponentsByProperty({});
+  };
+
+  // Put the form back to the saved object, without reloading the page
+  const resetToSaved = () => {
+    dispatch({ type: "RESET", payload: objectTemplate });
+    clearPendingChanges();
+  };
+
+  const onClear = (ms: number) => {
+    if (mode === "edit") {
+      resetToSaved();
+      return;
+    }
+    dispatch({ type: "CLEAR" });
+    setTimeout(() => {
+      localDispatch({ type: "CLEAR" });
+    }, ms);
+    clearPendingChanges();
   };
 
   const onBack = () => {
@@ -982,9 +993,9 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
                   onPress={() => {
                     if (mode === "view") {
                       setIsEditMode(false);
-                      dispatch({ type: "RESET", payload: objectTemplate });
+                      resetToSaved();
                     } else if (mode === "edit") {
-                      window.location.reload();
+                      resetToSaved();
                     } else {
                       onClear(0);
                     }

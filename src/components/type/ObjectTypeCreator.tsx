@@ -656,7 +656,9 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
                       }
                       setIsEditMode(false);
                     } else if (mode === "edit") {
-                      window.location.reload();
+                      // Load the saved type again from the cached query data, without reloading the page
+                      setObjectBaseType(EMPTY_TYPE_DEFINITION);
+                      setInitial(true);
                     } else {
                       handleClear(0);
                     }

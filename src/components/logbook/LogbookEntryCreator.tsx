@@ -482,13 +482,12 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
                 className="mx-2"
                 isDisabled={localState.loading || logbookEntryCreation.isPending || logbookEntryUpdate.isPending}
                 onPress={() => {
-                  if (mode === "view") {
-                    setIsEditMode(false);
+                  if (mode === "view" || mode === "edit") {
+                    // Put the form back to the saved entry, without reloading the page
+                    if (mode === "view") setIsEditMode(false);
                     dispatch({ type: "RESET", payload: logbookEntryTemplate });
                     setParentObjectPermId(originalParentObjectPermId);
                     setParentLogbookEntryPermId(originalParentLogbookEntryPermId);
-                  } else if (mode === "edit") {
-                    window.location.reload();
                   } else {
                     onClear(0);
                   }
