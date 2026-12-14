@@ -469,10 +469,27 @@ function getIconAndDescription(type: openbis.SampleType): { icon?: string; descr
 }
 
 /**
- * Get the name iLog shows for an object type: its code, with the icon in front for logbook entry types that have one.
+ * Turn an openBIS code such as `SAMPLE_PREP` into title case, such as `Sample Prep`.
+ * @param code - The code to convert.
+ */
+function codeToTitleCase(code: string): string {
+  return code
+    .split("_")
+    .filter((word) => word.length > 0)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+/**
+ * Get the name iLog shows for an object type: its code, or for logbook entry types the code in title case,
+ * with the icon in front when the type has one.
  * @param type - The openBIS sample type, fetched with its metadata.
  */
 export function getTypeDisplayName(type: openbis.SampleType): string {
+  if (getTypeCategory(type) !== logbookEntryCategory) {
+    return type.getCode();
+  }
   const { icon } = getIconAndDescription(type);
-  return icon ? `${icon} ${type.getCode()}` : type.getCode();
+  const name = codeToTitleCase(type.getCode());
+  return icon ? `${icon} ${name}` : name;
 }
