@@ -116,8 +116,9 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
     }
   }, [isValidFromSelected]);
 
-  // Apply schema whenever state.type or logbookEntryTypes.data changes.
-  // Using logbookEntryTypes.data (not .status) avoids re-running on background
+  // Apply schema whenever state.type or logbookEntryTypes.data changes, and when the loaded entry
+  // changes: reloading it (e.g. after an update) resets the state without a schema while the type
+  // stays the same. Using logbookEntryTypes.data (not .status) avoids re-running on background
   // refetch status cycles. The ref guard prevents re-running when data gets a
   // new reference but the type and its schema haven't actually changed.
   useEffect(() => {
@@ -131,7 +132,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
     schemaComputedForRef.current = state.type;
     createLogbookEntrySchemaBasedOnType(state.type, mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.type, logbookEntryTypes.data, mode]);
+  }, [state.type, logbookEntryTypes.data, mode, logbookEntryResult.data]);
 
   const createLogbookEntrySchemaBasedOnType = (
     type: string,
@@ -251,9 +252,10 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
         },
         onSuccess: () => {
           onSuccess("Logbook entry updated successfully!");
-          setTimeout(() => {
-            onBack();
-          }, 2000);
+          // Show the updated entry in view mode; the URL only changes when it was opened with mode=edit
+          setIsEditMode(false);
+          navigate({ to: "/logbook/creator", search: { mode: "view", logbookEntryCode }, replace: true });
+          setTimeout(() => localDispatch({ type: "SET_SHOW_MESSAGE", payload: false }), 2000);
         },
       });
     } else {
@@ -276,7 +278,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
         },
         onSuccess: () => {
           onSuccess("Logbook entry created successfully!");
-          onClear(2000);
+          setTimeout(onBack, 2000);
         },
       });
     }

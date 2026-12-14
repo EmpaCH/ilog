@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { GET_ALL_TRASHED_OBJECTS_QUERY_PREFIX } from "./useGetTrashedObjects";
 import { GET_ALL_QUERY_PREFIX as GET_ALL_LOGBOOK_ENTRIES_QUERY_PREFIX } from "../logbook/useGetAllLogbookEntries";
+import { GET_LOGBOOK_ENTRY_QUERY_PREFIX } from "../logbook/useGetLogbookEntry";
 import { GET_ALL_ILOG_OBJECTS_QUERY_PREFIX } from "../object/useGetIlogObjects";
 import { GET_ALL_OBJECTS_QUERY_PREFIX } from "../object/useGetAllObjects";
 import { GET_ALL_OBJECTS_OF_TYPE_QUERY_PREFIX } from "../object/useGetObjectsOfType";
@@ -18,6 +19,7 @@ export function invalidateAfterTrashChange(queryClient: QueryClient): Promise<vo
     [
       GET_ALL_TRASHED_OBJECTS_QUERY_PREFIX,
       GET_ALL_LOGBOOK_ENTRIES_QUERY_PREFIX,
+      GET_LOGBOOK_ENTRY_QUERY_PREFIX,
       GET_ALL_ILOG_OBJECTS_QUERY_PREFIX,
       GET_ALL_OBJECTS_QUERY_PREFIX,
       GET_ALL_OBJECTS_OF_TYPE_QUERY_PREFIX,
