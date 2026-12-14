@@ -36,7 +36,7 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
 - **Attaching components:** saving an instrument sets the `LOCATION` of the objects added to its object properties to the instrument's permId, but only for objects of component types (persons, rooms etc. selected on the instrument are left alone). When a component is removed from an instrument, its `LOCATION` is cleared if it was still pointing to that instrument. Multivalued property values are now saved as a list.
 - **Object history:** the History page is rebuilt from when each value starts and ends, so cleared properties no longer stay in later versions and multivalued properties keep all their values. A cleared property is shown as empty on the object page.
 - **Uploads:** the preview image and AFS files can be uploaded by drag and drop, and the AFS upload folder may contain subfolders.
-- **After saving:** updating a type or an object returns to its view page instead of staying in edit mode; creating one returns to the list.
+- **After saving:** updating a type, an object or a logbook entry returns to its view page instead of staying in edit mode (a logbook entry previously went back to the list); creating one returns to the list (a logbook entry previously stayed on an empty creator).
 - **Object pages are opened by permId:** object and history page addresses use `permid=…` instead of `objectcode=…`, because codes are only unique within a space or collection. Old bookmarks with `objectcode=` no longer open the object.
 - **Logbook list:** a spinner is shown while loading, and an error is shown when the entries can't be loaded, instead of an empty table.
 - **Type lists:** all type lists refresh after creating, changing or deleting a type.
