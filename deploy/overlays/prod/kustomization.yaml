@@ -20,7 +20,6 @@ patches:
 configMapGenerator:
 - behavior: replace
   literals:
-  - OPENBIS_URL=https://openbis-empa-lab205.ethz.ch
   - CADDY_LOG_LEVEL=DEBUG
   name: ilog-env
 

@@ -65,6 +65,7 @@ The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existin
 - **Docker build:** the Docker image is built from a committed `package-lock.json` with `npm ci` on `node:24-alpine`, so builds are reproducible (merged to master via `fix/lockfile-dockerfile`).
 - **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 52 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, derived types, attaching components to instruments, the login session handling, file uploads and type ancestors, and run with `npx vitest run`.
 - **CI:** a `test` stage runs the tests before the image is built. A failing test stops the build.
+- **Deployment config:** the prod and dev overlays no longer set `OPENBIS_URL` (Lab 205 / Dev 205). Nothing had read it since the login dropdown was added: Caddy picks the openBIS instance from the login cookie. The overlays also no longer contain `env-patch.yaml` and `dev/openbis.yaml`, which weren't listed in any `kustomization.yaml` and so were never deployed. The prod and dev pods restart once on the next deploy, because their `ilog-env` ConfigMap changes.
 
 ---
 
@@ -172,8 +173,7 @@ The legacy `ILOG` / `ILOG_LOGBOOK` properties, the `collectionType` fallback and
    - reading the logbook type icon from the start of the description (once every logbook entry type has been saved, so the icon is only in the metadata);
    - the `IMAGES` dataset type handling in image display;
    - looking up a component's instrument by code when its `LOCATION` holds a code instead of a permId (once these values are fixed, see [Before the switch](#before-the-switch));
-   - in the type creator, choosing a type as parent automatically when its code equals the category (`INSTRUMENT`, `COMPONENT`, `LOGBOOK_ENTRY`), a convention of the old Lab 205 setup;
-   - the `OPENBIS_URL` setting in `deploy/overlays/prod` and `deploy/overlays/dev`, which still points to Lab 205 / Dev 205 but is no longer read by iLog, Caddy or the dev server.
+   - in the type creator, choosing a type as parent automatically when its code equals the category (`INSTRUMENT`, `COMPONENT`, `LOGBOOK_ENTRY`), a convention of the old Lab 205 setup.
 3. **Dependencies and vulnerabilities**, in their own branch:
    - `npm audit` reports 35 vulnerabilities (6 critical), including `dompurify`, which is shipped in the app.
    - `npm audit fix` is currently blocked: `@tanstack/router-plugin` needs Vite 6+, and the project uses Vite 5. Upgrading means updating Vite together with `@vitejs/plugin-react-swc`, the router plugin and vitest.

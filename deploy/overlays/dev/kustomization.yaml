@@ -17,12 +17,6 @@ patches:
     kind: Ingress
     name: ilog
 
-configMapGenerator:
-- behavior: replace
-  literals:
-  - OPENBIS_URL=https://openbis-empa-dev205.ethz.ch
-  name: ilog-env
-
 # Prefer the images transformer so CI can "edit set image" here
 images:
 - digest: sha256:213db2c598ae915d8164dc94c8f6600f8522c879bf71ed23b6982f4958731e62
