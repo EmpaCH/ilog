@@ -155,15 +155,12 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
         payload: propertyTypes as PropertyTypesSchema,
       });
 
-      // Initialize property values for create mode
+      // In create mode, drop the values of properties the previously selected type had but this
+      // one doesn't: openBIS refuses to create an entry with them
       if (mode === "create") {
-        const propertyValues: { [key: string]: any } = {};
-        Object.values(propertyTypes).flat().forEach((property) => {
-          propertyValues[property.code] = undefined;
-        });
         dispatch({
-          type: "SET_PROPERTY_VALUES",
-          payload: propertyValues,
+          type: "KEEP_PROPERTY_VALUES",
+          payload: Object.values(propertyTypes).flat().map((property) => property.code),
         });
       } else {
         // Merge schema into logbookEntryTemplate so cancel can reset to full original state

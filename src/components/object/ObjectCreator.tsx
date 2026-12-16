@@ -255,18 +255,15 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
       });
 
       if (mode === "create") {
-        const propertyValues = Object.entries(objectTypeTemplate.propertyTypes).reduce(
-          (acc, [_group, propertyTypesGroup]) => {
-            propertyTypesGroup.forEach((property: any) => {
-              acc[property.code] = undefined;
-            });
-            return acc;
-          }, {} as { [key: string]: any }
+        // Drop the values and object selections of properties the previously selected type had
+        // but this one doesn't: openBIS refuses to create an object with them
+        const propertyCodes = Object.values(objectTypeTemplate.propertyTypes)
+          .flat()
+          .map((property) => property.code);
+        dispatch({ type: "KEEP_PROPERTY_VALUES", payload: propertyCodes });
+        setSelectedComponentsByProperty((prev) =>
+          Object.fromEntries(Object.entries(prev).filter(([code]) => propertyCodes.includes(code))),
         );
-        dispatch({
-          type: "SET_PROPERTY_VALUES",
-          payload: propertyValues,
-        });
       } else {
         // Merge schema into objectTemplate so cancel can reset to full original state
         setObjectTemplate((prev) => ({ ...prev, propertiesSchema: Object.fromEntries(resolvedTypes) as PropertyTypesSchema }));
@@ -720,7 +717,8 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
                 <div className="flex flex-col gap-4">
                   <RadioGroup
                     isRequired
-                    isDisabled={mode === "edit" || (mode === "view" && !isEditMode)}
+                    // An existing object's category and type can't be changed
+                    isDisabled={mode !== "create"}
                     label="What is this object's category?"
                     orientation="horizontal"
                     style={{ textAlign: "left", justifyContent: "flex-start", marginBottom: "15px" }}
@@ -743,7 +741,7 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
                   ) : (
                     <Autocomplete
                       isRequired
-                      isReadOnly={mode === "view" && !isEditMode}
+                      isReadOnly={mode !== "create"}
                       id="type"
                       label="Type"
                       placeholder="Type to search..."
