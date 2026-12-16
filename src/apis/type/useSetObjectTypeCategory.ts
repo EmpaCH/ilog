@@ -7,7 +7,7 @@ import { ILOG_OBJECT_TYPES_QUERY_PREFIX } from "./useGetIlogObjectTypes";
 import { LOGBOOK_ENTRY_TYPES_QUERY_PREFIX } from "../logbook/useGetLogbookEntryTypes";
 import { LOCATION_TYPES_QUERY_PREFIX } from "./useGetLocationTypeCodes";
 import { locationCategory } from "../shared/category";
-import { updateLocationTypeCodes } from "./locationTypes";
+import { checkLocationPropertyType, updateLocationTypeCodes } from "./locationTypes";
 
 /**
  * Set the iLog category of object types. Location is not a category on the type itself: the type
@@ -26,6 +26,11 @@ export const useSetObjectTypeCategory = () => {
         }
         await updateLocationTypeCodes(apiFacade, { add: codes });
       } else {
+        // Instruments and components get LOCATION: refuse before changing any type if it is unusable
+        const locationProblem = await checkLocationPropertyType(apiFacade);
+        if (locationProblem) {
+          throw new Error(locationProblem);
+        }
         for (const code of codes) {
           await setObjectTypeCategory(apiFacade, code, category);
         }

@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import openbis from "@openbis/openbis.esm";
 import {
   ensureLocationAssigned,
+  getLocationPropertyProblem,
   getLocationTypeCodes,
   updateLocationTypeCodes,
 } from "../apis/type/locationTypes";
@@ -94,5 +95,30 @@ describe("ensureLocationAssigned", () => {
     const api = fakeApi("");
     await ensureLocationAssigned(asApi(api), fakeType(["NAME", "LOCATION"]));
     expect(api.updateSampleTypes).not.toHaveBeenCalled();
+  });
+});
+
+describe("getLocationPropertyProblem", () => {
+  // A fake LOCATION property type of the given data type, limited to an object type or not
+  const fakeLocation = (dataType: string, objectType?: string) =>
+    ({
+      getDataType: () => dataType,
+      getSampleType: () => (objectType ? { getCode: () => objectType } : null),
+    }) as unknown as openbis.PropertyType;
+
+  test("no problem when LOCATION doesn't exist yet", () => {
+    expect(getLocationPropertyProblem(undefined)).toBeNull();
+  });
+
+  test("no problem for an Object property accepting any object type", () => {
+    expect(getLocationPropertyProblem(fakeLocation("SAMPLE"))).toBeNull();
+  });
+
+  test("reports another data type", () => {
+    expect(getLocationPropertyProblem(fakeLocation("VARCHAR"))).toContain("VARCHAR");
+  });
+
+  test("reports an Object property limited to one object type", () => {
+    expect(getLocationPropertyProblem(fakeLocation("SAMPLE", "ROOM"))).toContain("ROOM");
   });
 });

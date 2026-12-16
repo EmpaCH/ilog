@@ -27,6 +27,7 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
   - Logbook entry types are not listed here: they can only be created and managed in the Types page. Instrument and component types created in the Types page are listed, with their category.
   - Setting a type as Instrument or Component adds the `LOCATION` property to it if missing. **This can create a duplicate:** if the lab already records where things are with another property (e.g. `ROOM`, `STORAGE` or the ELN storage properties), the type then has both, and iLog only uses `LOCATION`.
   - A warning lists Component types that lack the `LOCATION` property. Without it, components can't be added to an instrument.
+  - An error is shown, and types can't be set as Instrument or Component, if the instance's `LOCATION` property type isn't of data type Object or only accepts one object type (see [What an openBIS instance needs](#2-what-an-openbis-instance-needs)). Errors from setting a category are now shown on the page; before, they failed silently.
 
 ### Other changes
 
@@ -64,7 +65,7 @@ The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existin
 ### Build, CI and tests
 
 - **Docker build:** the Docker image is built from a committed `package-lock.json` with `npm ci` on `node:24-alpine`, so builds are reproducible (merged to master via `fix/lockfile-dockerfile`).
-- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 57 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, derived types, attaching components to instruments, the login session handling, file uploads, type ancestors and switching type while creating, and run with `npx vitest run`.
+- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 61 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, derived types, attaching components to instruments, the login session handling, file uploads, type ancestors, switching type while creating and the check of an existing `LOCATION` property type, and run with `npx vitest run`.
 - **CI:** a `test` stage runs the tests before the image is built. A failing test stops the build.
 - **Deployment config:** the prod and dev overlays no longer set `OPENBIS_URL` (Lab 205 / Dev 205). Nothing had read it since the login dropdown was added: Caddy picks the openBIS instance from the login cookie. The overlays also no longer contain `env-patch.yaml` and `dev/openbis.yaml`, which weren't listed in any `kustomization.yaml` and so were never deployed. Prod no longer sets `CADDY_LOG_LEVEL=DEBUG`, so it uses the image default, `INFO`. The prod and dev pods restart once on the next deploy, because their `ilog-env` ConfigMap changes.
 
@@ -76,7 +77,12 @@ The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existin
   - the ELN settings in `/ELN_SETTINGS/GENERAL_ELN_SETTINGS`, only to register its types in the ELN menus (iLog stores no settings of its own; if this object is missing, types are still saved but an error says they couldn't be enabled in the ELN);
   - the `NAME` property type (shown as the name of objects and entries);
   - the `ELN_PREVIEW` dataset type (for object images).
-- **Property types iLog creates when they are missing:** `LOCATION` (data type Object), `DESCRIPTION` and `VALID_FROM`. If the instance already has a `LOCATION` property type that is **not** of data type Object (e.g. a free-text location), iLog uses it anyway and writes permIds into it. Check this before setting up iLog.
+- **Property types iLog creates when they are missing:** `LOCATION` (data type Object), `DESCRIPTION` and `VALID_FROM`. A property type that already exists is not created again: iLog uses the instance's own as it is defined (for `LOCATION`, it only writes the list of Location types into its metadata).
+- **An existing `LOCATION` property type must be of data type Object and accept objects of any type.** iLog stores permIds in it: of a location (e.g. a room) for instruments and components, and of the instrument for a component attached to one. If it is of another kind, Settings → Import Object Types shows an error and doesn't let types be set as Instrument or Component:
+  - **Another data type** (e.g. free text, a number or a vocabulary): text properties would get permIds instead of readable text, and other data types make saving fail.
+  - **Object, limited to one object type** (e.g. only `ROOM`): openBIS would refuse the instrument's permId when a component is attached, and only objects of that type could be locations.
+
+  This has to be resolved in openBIS, with the lab, before iLog is set up for it. **The Types page doesn't check this:** creating an Instrument or Component type there still assigns the existing `LOCATION`, whatever its kind, so check for the error in Settings first. With a text `LOCATION`, existing values that aren't permIds (e.g. "Room 1.23") aren't shown on instruments. On a component, the field then shows as attached to an instrument without a name, and its location can't be set in iLog until the value is cleared in openBIS.
 - **AFS uploads** need the instance's AFS server (`/afs-server`).
 - **An openBIS instance admin** must do the setup in iLog's Settings.
 - **The instance must be listed in iLog's login dropdown.** The list is [`src/config/instances.ts`](../src/config/instances.ts), so adding an instance means changing the code and redeploying iLog.
@@ -142,7 +148,7 @@ The legacy `ILOG` / `ILOG_LOGBOOK` properties, the `collectionType` fallback and
 
 ### Prerequisites
 
-- **openBIS:** an instance that meets the [requirements](#2-what-an-openbis-instance-needs), in particular the ELN with the `ELN_PREVIEW` dataset type, and no `LOCATION` property type of another data type than Object.
+- **openBIS:** an instance that meets the [requirements](#2-what-an-openbis-instance-needs), in particular the ELN with the `ELN_PREVIEW` dataset type, and either no `LOCATION` property type or one of data type Object that accepts any object type.
 - **iLog deployment:** the iLog maintainers add the instance to [`src/config/instances.ts`](../src/config/instances.ts) (label and hostname) and redeploy iLog.
 - **An admin:** someone with the openBIS instance admin role.
 - **Collections:** the lab decides where instruments, components and logbook entries should live. Create these collections in openBIS (ELN or admin UI) first.

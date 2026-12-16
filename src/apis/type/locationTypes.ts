@@ -11,11 +11,45 @@ const parseCodes = (value: string | undefined): string[] =>
 async function getLocationPropertyType(
   api: openbis.OpenBISJavaScriptFacade,
 ): Promise<openbis.PropertyType | undefined> {
+  const fetchOptions = new openbis.PropertyTypeFetchOptions();
+  fetchOptions.withSampleType();
   const result = await api.getPropertyTypes(
     [new openbis.PropertyTypePermId(LOCATION_PROPERTY_CODE)],
-    new openbis.PropertyTypeFetchOptions(),
+    fetchOptions,
   );
   return result[LOCATION_PROPERTY_CODE];
+}
+
+/**
+ * Why an existing LOCATION property type can't be used by iLog, which stores permIds of
+ * locations and instruments in it. iLog only creates LOCATION when it is missing, so a lab may
+ * already have one of another kind.
+ * @param propertyType - The LOCATION property type, fetched with its object type, or undefined
+ *   if it doesn't exist yet (iLog then creates a suitable one).
+ * @returns A description of the problem, or null if iLog can use it.
+ */
+export function getLocationPropertyProblem(propertyType: openbis.PropertyType | undefined): string | null {
+  if (!propertyType) {
+    return null;
+  }
+  const dataType = String(propertyType.getDataType());
+  if (dataType !== "SAMPLE") {
+    return `LOCATION is a property of data type ${dataType}, not Object.`;
+  }
+  const objectType = propertyType.getSampleType()?.getCode();
+  if (objectType) {
+    return `LOCATION only accepts objects of type ${objectType}, so components can't be attached to instruments and only ${objectType} objects can be locations.`;
+  }
+  return null;
+}
+
+/**
+ * Check whether iLog can use the LOCATION property type of this openBIS instance.
+ * @param api - The OpenBIS JavaScript facade instance.
+ * @returns A description of the problem, or null if iLog can use it or it doesn't exist yet.
+ */
+export async function checkLocationPropertyType(api: openbis.OpenBISJavaScriptFacade): Promise<string | null> {
+  return getLocationPropertyProblem(await getLocationPropertyType(api));
 }
 
 /**

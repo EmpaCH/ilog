@@ -12,6 +12,7 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import openbis from "@openbis/openbis.esm";
 import { useGetLocationTypeCodes } from "../../apis/type/useGetLocationTypeCodes";
+import { useGetLocationPropertyProblem } from "../../apis/type/useGetLocationPropertyProblem";
 import { useGetAllObjectTypes } from "../../apis/type/useGetAllObjectTypes";
 import { useRemoveObjectTypeFromIlog } from "../../apis/type/useRemoveObjectTypeFromIlog";
 import { useSetObjectTypeCategory } from "../../apis/type/useSetObjectTypeCategory";
@@ -34,6 +35,9 @@ const importableCategories = [instrumentCategory, componentCategory, locationCat
 export const ImportTypesToIlog: React.FC = () => {
   const allObjectTypes = useGetAllObjectTypes();
   const locationTypeCodes = useGetLocationTypeCodes();
+  // Why the existing LOCATION property type can't be used, if it can't: instrument and component
+  // types get LOCATION, so they can't be set until this is fixed in openBIS
+  const locationProblem = useGetLocationPropertyProblem().data ?? null;
   // Location is not a category on the type but a list on the LOCATION property type
   const categoryOf = (type: openbis.SampleType): string =>
     getTypeCategory(type) || (locationTypeCodes.data?.has(type.getCode()) ? locationCategory : "");
@@ -77,8 +81,8 @@ export const ImportTypesToIlog: React.FC = () => {
 
   const canRemove = selectedTypes.length > 0 && selectedTypes.every((t) => isImportedToIlog(t));
   // Setting a category is only useful for types that don't have it yet
-  const canSetInstrument = selectedTypes.some((t) => categoryOf(t) !== instrumentCategory);
-  const canSetComponent = selectedTypes.some((t) => categoryOf(t) !== componentCategory);
+  const canSetInstrument = !locationProblem && selectedTypes.some((t) => categoryOf(t) !== instrumentCategory);
+  const canSetComponent = !locationProblem && selectedTypes.some((t) => categoryOf(t) !== componentCategory);
   const canSetLocation = selectedTypes.some((t) => categoryOf(t) !== locationCategory);
 
   const onClear = React.useCallback(() => {
@@ -104,6 +108,22 @@ export const ImportTypesToIlog: React.FC = () => {
       <p className="text-sm text-gray-600 text-left mb-4">
         Set which openBIS object types iLog uses as Instruments, Components or Locations.
       </p>
+      {locationProblem && (
+        <div className="text-sm text-left mb-4 p-3 rounded-md bg-danger-50 text-danger-800 border border-danger-200">
+          <p className="font-semibold">iLog can't use the LOCATION property type of this openBIS instance.</p>
+          <p className="my-1">{locationProblem}</p>
+          <p>
+            iLog stores where instruments and components are, and which instrument a component is attached to,
+            as object links in LOCATION. It needs LOCATION to be a property of data type Object that accepts
+            objects of any type. Until this is changed in openBIS, types can't be set as Instrument or Component.
+          </p>
+        </div>
+      )}
+      {categoryMutation.isError && (
+        <p className="text-sm text-left mb-4 text-red-500">
+          Failed to set the category: {categoryMutation.error.message}
+        </p>
+      )}
       {typesMissingProperties.length > 0 && (
         <div className="text-sm text-left mb-4 p-3 rounded-md bg-warning-50 text-warning-800 border border-warning-200">
           <p className="font-semibold">Some imported types are missing properties that iLog needs.</p>
@@ -206,7 +226,7 @@ export const ImportTypesToIlog: React.FC = () => {
                       size="sm"
                       color="secondary"
                       variant="light"
-                      isDisabled={categoryOf(type) === instrumentCategory}
+                      isDisabled={!!locationProblem || categoryOf(type) === instrumentCategory}
                       onPress={() => categoryMutation.mutate({ codes: [type.getCode()], category: instrumentCategory })}
                     >
                       Set as Instrument
@@ -215,7 +235,7 @@ export const ImportTypesToIlog: React.FC = () => {
                       size="sm"
                       color="warning"
                       variant="light"
-                      isDisabled={categoryOf(type) === componentCategory}
+                      isDisabled={!!locationProblem || categoryOf(type) === componentCategory}
                       onPress={() => categoryMutation.mutate({ codes: [type.getCode()], category: componentCategory })}
                     >
                       Set as Component
