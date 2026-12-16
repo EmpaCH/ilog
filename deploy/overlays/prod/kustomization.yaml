@@ -17,12 +17,6 @@ patches:
     kind: Ingress
     name: ilog
 
-configMapGenerator:
-- behavior: replace
-  literals:
-  - CADDY_LOG_LEVEL=DEBUG
-  name: ilog-env
-
 # Prefer the images transformer so CI can "edit set image" here
 images:
 - digest: sha256:2882614384cc893e6d4e7d4339304009fc90e73c76575bfaaf3b07182cda461a

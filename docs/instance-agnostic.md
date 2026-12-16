@@ -65,7 +65,7 @@ The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existin
 - **Docker build:** the Docker image is built from a committed `package-lock.json` with `npm ci` on `node:24-alpine`, so builds are reproducible (merged to master via `fix/lockfile-dockerfile`).
 - **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 52 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, derived types, attaching components to instruments, the login session handling, file uploads and type ancestors, and run with `npx vitest run`.
 - **CI:** a `test` stage runs the tests before the image is built. A failing test stops the build.
-- **Deployment config:** the prod and dev overlays no longer set `OPENBIS_URL` (Lab 205 / Dev 205). Nothing had read it since the login dropdown was added: Caddy picks the openBIS instance from the login cookie. The overlays also no longer contain `env-patch.yaml` and `dev/openbis.yaml`, which weren't listed in any `kustomization.yaml` and so were never deployed. The prod and dev pods restart once on the next deploy, because their `ilog-env` ConfigMap changes.
+- **Deployment config:** the prod and dev overlays no longer set `OPENBIS_URL` (Lab 205 / Dev 205). Nothing had read it since the login dropdown was added: Caddy picks the openBIS instance from the login cookie. The overlays also no longer contain `env-patch.yaml` and `dev/openbis.yaml`, which weren't listed in any `kustomization.yaml` and so were never deployed. Prod no longer sets `CADDY_LOG_LEVEL=DEBUG`, so it uses the image default, `INFO`. The prod and dev pods restart once on the next deploy, because their `ilog-env` ConfigMap changes.
 
 ---
 
