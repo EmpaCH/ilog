@@ -575,7 +575,11 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
                 dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
               } else {
                 setObjectBaseType(EMPTY_TYPE_DEFINITION);
-                dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: EMPTY_TYPE_DEFINITION } });
+                // Without an ancestor, a new type starts from the base properties of its category
+                dispatch({
+                  type: "SET_BASE_TYPE",
+                  payload: { newBaseType: { ...EMPTY_TYPE_DEFINITION, propertyTypes: getCategorySchema(state.schema.category) } },
+                });
               }
             }}
           >
