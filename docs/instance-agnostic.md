@@ -28,6 +28,7 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
   - Setting a type as Instrument or Component adds the `LOCATION` property to it if missing. **This can create a duplicate:** if the lab already records where things are with another property (e.g. `ROOM`, `STORAGE` or the ELN storage properties), the type then has both, and iLog only uses `LOCATION`.
   - A warning lists Component types that lack the `LOCATION` property. Without it, components can't be added to an instrument.
   - An error is shown, and types can't be set as Instrument or Component, if the instance's `LOCATION` property type isn't of data type Object or only accepts one object type (see [What an openBIS instance needs](#2-what-an-openbis-instance-needs)). Errors from setting a category are now shown on the page; before, they failed silently.
+- **Default Ancestors:** for each category (Instrument, Component, Logbook entry), the admin can choose a type of that category as **default ancestor**. When a new type of that category is created in the Types page, it is preselected as ancestor, so the new type starts with its properties; the ancestor can still be changed or removed. The choice is stored as the metadata `defaultAncestor = true` on the chosen type, and is cleared when the type is removed from iLog or gets another category. Before, the type creator picked a type whose code equals the category (`INSTRUMENT`, `COMPONENT`) automatically, a convention of the old Lab 205 setup; that rule is gone.
 
 ### Other changes
 
@@ -42,7 +43,7 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
 - **Switching type while creating:** when creating an object or a logbook entry, switching to another type keeps the values entered for properties the new type also has and drops the others. Before, the previous type's values were sent along, and openBIS refused to create the object because those properties aren't assigned to the new type. Switching an object between Instrument and Component clears the type, so a type of the new category has to be picked. The category and type of an existing object can no longer be changed in its edit mode, since saving never changed them.
 - **Logbook list:** a spinner is shown while loading, and an error is shown when the entries can't be loaded, instead of an empty table.
 - **Type lists:** all type lists refresh after creating, changing or deleting a type.
-- **Type code from the ancestor:** when creating a type in the Types page, choosing an ancestor prefills the code with the ancestor's code and a dot (e.g. `LASER.`). The user can complete, change or delete it. Choosing another ancestor replaces the prefix and keeps the rest; a code typed without the prefix is left alone. This also applies when choosing the category picks the `INSTRUMENT` or `COMPONENT` type as ancestor. When the Prefix (of generated object codes) is left empty, iLog now uses the first 4 characters after the last dot of the code, so `LASER.FIBER` gets `FIBE` instead of sharing `LASE` with `LASER`; codes without a dot are unchanged.
+- **Type code from the ancestor:** when creating a type in the Types page, choosing an ancestor prefills the code with the ancestor's code and a dot (e.g. `LASER.`). The user can complete, change or delete it. Choosing another ancestor replaces the prefix and keeps the rest; a code typed without the prefix is left alone. The ancestor's **default collection** is taken over the same way: it fills an empty Default collection field, follows when the ancestor changes, and a collection the user chose is kept. This also applies when choosing the category preselects its default ancestor (see [Admin features](#admin-features-settings-page)). When the Prefix (of generated object codes) is left empty, iLog now uses the first 4 characters after the last dot of the code, so `LASER.FIBER` gets `FIBE` instead of sharing `LASE` with `LASER`; codes without a dot are unchanged.
 - **Derived types follow their parent:** saving a type in the Types page adds the properties it has to all types derived from it (children, grandchildren, …) that lack them. Before, derived types only got a copy of the parent's properties when they were created. Properties removed from a parent are not removed from derived types, since their objects may hold values. Existing derived types that already lack some of their parent's properties are fixed the next time the parent is saved.
 - **Collection pickers** show collections as "Name (identifier)", sorted by name, with unnamed collections first.
 - **Renamed columns:** "iLog Type" is now "Category" in the object and type lists and "Imported as" in Import Object Types; the type list's "Code" column is now "Name"; the trashcan's "Category" column is now "Kind".
@@ -66,7 +67,7 @@ The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existin
 ### Build, CI and tests
 
 - **Docker build:** the Docker image is built from a committed `package-lock.json` with `npm ci` on `node:24-alpine`, so builds are reproducible (merged to master via `fix/lockfile-dockerfile`).
-- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 70 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, derived types, attaching components to instruments, the login session handling, file uploads, type ancestors, switching type while creating, the check of an existing `LOCATION` property type and prefilling a new type's code with its ancestor and its default prefix, and run with `npx vitest run`.
+- **Unit tests:** the old tests needed a local openBIS and no longer loaded. They were replaced by 80 unit tests with a fake openBIS. The tests cover type categories, the Location types list, the object history, derived types, attaching components to instruments, the login session handling, file uploads, type ancestors, switching type while creating, the check of an existing `LOCATION` property type and prefilling a new type's code and default collection from its ancestor, its default prefix, default ancestors, and run with `npx vitest run`.
 - **CI:** a `test` stage runs the tests before the image is built. A failing test stops the build.
 - **Deployment config:** the prod and dev overlays no longer set `OPENBIS_URL` (Lab 205 / Dev 205). Nothing had read it since the login dropdown was added: Caddy picks the openBIS instance from the login cookie. The overlays also no longer contain `env-patch.yaml` and `dev/openbis.yaml`, which weren't listed in any `kustomization.yaml` and so were never deployed. Prod no longer sets `CADDY_LOG_LEVEL=DEBUG`, so it uses the image default, `INFO`. The prod and dev pods restart once on the next deploy, because their `ilog-env` ConfigMap changes.
 
@@ -117,9 +118,10 @@ Lab 205's data stays where it is: nothing is moved or deleted. The existing Inst
 1. **Read-only checks first:**
    - **Compare the numbers** of logbook entries, instruments and components with the ones you noted.
    - **Settings → Import Object Types:** check that the instrument and component types show the right category in "Imported as", and that no warning about a missing `LOCATION` is shown.
-2. **Settings → Import Object Types:**
+2. **Settings** (Import Object Types, then Default Ancestors):
    - Mark `ROOM` (and any other place types) as **Location**. Before, `ROOM` was hardcoded. Without this step, the location picker is empty. This writes the list of Location types into the metadata of Lab 205's existing `LOCATION` property type; the property and its values on existing components are not changed.
    - Instrument types now also have `LOCATION`. Instrument types created by the old version don't have it, unless someone added it. To add it, remove each instrument type in Settings → Import Object Types and set it as Instrument again (this only changes the type's metadata, not its objects), or add the `LOCATION` property to the type in the Types page. Check first that the lab doesn't already record instrument locations in another property, to avoid a duplicate.
+   - **Settings → Default Ancestors:** if Lab 205 has `INSTRUMENT` and `COMPONENT` base types, choose them as the default ancestors of Instrument and Component. Before, the type creator picked a type whose code equals the category automatically; without this step, new types start without an ancestor.
 3. **Types:** for each type, set the **default collection**:
    - instrument types: `/LAB205_EQUIPMENT/ILOG/INSTRUMENT_COLLECTION`;
    - component types: `/LAB205_EQUIPMENT/ILOG/COMPONENT_COLLECTION`;
@@ -161,7 +163,8 @@ The legacy `ILOG` / `ILOG_LOGBOOK` properties, the `collectionType` fallback and
    - **Create types in iLog's Types page:** Instrument and Component types (which automatically get `LOCATION`) and Logbook entry types (with a color and optional icon). Give each type a **default collection**.
    - **Use existing openBIS types:** mark them in **Settings → Import Object Types** as Instrument or Component. iLog adds the `LOCATION` property to them if they don't have it. If the lab already records locations with another property, the type then has both (see [Admin features](#admin-features-settings-page)). Logbook entry types can only be created in iLog's Types page.
 3. **Locations:** in Settings → Import Object Types, mark the types whose objects are places (e.g. rooms) as **Location**.
-4. **Access:** iLog doesn't manage access. In the openBIS admin UI, give the lab's users (preferably a user group) a role on the spaces or projects holding the collections: **User** to create and edit, **Observer** for read-only.
+4. **Default ancestors (optional):** if the lab has base types that new types should build on, choose them in **Settings → Default Ancestors**. Creating a type of that category in the Types page then starts from the base type's properties.
+5. **Access:** iLog doesn't manage access. In the openBIS admin UI, give the lab's users (preferably a user group) a role on the spaces or projects holding the collections: **User** to create and edit, **Observer** for read-only.
 
 ### For users
 
@@ -180,8 +183,7 @@ The legacy `ILOG` / `ILOG_LOGBOOK` properties, the `collectionType` fallback and
    - the `collectionType` fallback (first save each Lab 205 type once in the new version, so they all have `category`);
    - reading the logbook type icon from the start of the description (once every logbook entry type has been saved, so the icon is only in the metadata);
    - the `IMAGES` dataset type handling in image display;
-   - looking up a component's instrument by code when its `LOCATION` holds a code instead of a permId (once these values are fixed, see [Before the switch](#before-the-switch));
-   - in the type creator, choosing a type as parent automatically when its code equals the category (`INSTRUMENT`, `COMPONENT`, `LOGBOOK_ENTRY`), a convention of the old Lab 205 setup.
+   - looking up a component's instrument by code when its `LOCATION` holds a code instead of a permId (once these values are fixed, see [Before the switch](#before-the-switch)).
 3. **Dependencies and vulnerabilities**, in their own branch:
    - `npm audit` reports 35 vulnerabilities (6 critical), including `dompurify`, which is shipped in the app.
    - `npm audit fix` is currently blocked: `@tanstack/router-plugin` needs Vite 6+, and the project uses Vite 5. Upgrading means updating Vite together with `@vitejs/plugin-react-swc`, the router plugin and vitest.

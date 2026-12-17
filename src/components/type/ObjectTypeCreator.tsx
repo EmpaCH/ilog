@@ -17,6 +17,7 @@ import {
 } from "../../apis/shared/common";
 import {
   componentCategory,
+  getDefaultAncestor,
   instrumentCategory,
   logbookEntryCategory,
 } from "../../apis/shared/category";
@@ -27,6 +28,7 @@ import {
   findAncestors,
   checkValidSubType,
   prefillCodeForAncestor,
+  inheritDefaultCollection,
 } from "../../apis/type/commonType";
 import { LocalPrimitivePropertyType, OBJECT_SUBTYPES_KEY } from "../../apis/propertyType/commonPropertyType";
 import { useGetPropertyTypes } from "../../apis/propertyType/useGetPropertyTypes";
@@ -354,12 +356,22 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
     dispatch({ type: "SET_NEW_PROPERTY", payload: { group: propertyGroup, property: newProp } });
   };
 
-  // When creating a type, prefill its code with "ANCESTOR." after the ancestor changes
-  const prefillCode = (newAncestor: string) => {
+  // When creating a type, after its ancestor changes: prefill the code with "ANCESTOR." and take
+  // over the ancestor's default collection, unless the user wrote or chose their own
+  const applyAncestorDefaults = (newAncestor: ObjectTypeDefinition | undefined) => {
     if (mode !== "create") return;
-    const code = prefillCodeForAncestor(state.schema.code ?? "", state.schema.baseType ?? "", newAncestor);
+    const previousAncestor = objectTypes.find((type) => type.code === state.schema.baseType);
+    const code = prefillCodeForAncestor(state.schema.code ?? "", state.schema.baseType ?? "", newAncestor?.code ?? "");
     if (code !== state.schema.code) {
       dispatch({ type: "SET_CODE", payload: code });
+    }
+    const collection = inheritDefaultCollection(
+      state.schema.defaultCollection ?? "",
+      previousAncestor?.defaultCollection ?? "",
+      newAncestor?.defaultCollection ?? "",
+    );
+    if (collection !== (state.schema.defaultCollection ?? "")) {
+      dispatch({ type: "SET_DEFAULT_COLLECTION", payload: collection });
     }
   };
 
@@ -475,12 +487,22 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
                 dispatch({ type: "SET_COLOR", payload: "#788c96" });
               }
               filterObjectTypesByCollection(value);
-              // The INSTRUMENT and COMPONENT base types (if they exist) have the category as their code
-              const newTemplate = objectTypes.find((el) => el.code === value);
-              if (newTemplate !== undefined) {
-                prefillCode(newTemplate.code);
-                setObjectBaseType(newTemplate);
-                dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
+              // A new type starts from the category's default ancestor, set in the Settings, if any.
+              // An ancestor chosen for another category no longer fits and is dropped.
+              if (mode === "create") {
+                const defaultAncestorCode = getDefaultAncestor(allObjectTypesResult.data ?? [], value)?.getCode();
+                const newTemplate = objectTypes.find((el) => el.code === defaultAncestorCode);
+                applyAncestorDefaults(newTemplate);
+                if (newTemplate !== undefined) {
+                  setObjectBaseType(newTemplate);
+                  dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
+                } else {
+                  setObjectBaseType(EMPTY_TYPE_DEFINITION);
+                  dispatch({
+                    type: "SET_BASE_TYPE",
+                    payload: { newBaseType: { ...EMPTY_TYPE_DEFINITION, propertyTypes: getCategorySchema(value) } },
+                  });
+                }
               }
             }}
           >
@@ -498,7 +520,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             defaultItems={getCurrentFilteredTypes()}
             onSelectionChange={(selection) => {
               const newTemplate = objectTypes.find((el) => el.code === selection);
-              prefillCode(newTemplate?.code ?? "");
+              applyAncestorDefaults(newTemplate);
               if (newTemplate !== undefined) {
                 setObjectBaseType(newTemplate);
                 dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
@@ -524,7 +546,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             id="code"
             label="Code"
             description={mode === "create" && state.schema.baseType
-              ? "Prefilled with the ancestor's code. Keep it, change it or delete it."
+              ? "Prefilled with the ancestor's code as a prefix. Editable."
               : undefined}
             type="text"
             className="form-field"
@@ -566,7 +588,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             id="prefix"
             isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
             label="Prefix"
-            placeholder="If left empty, the first 4 characters of the code (after its last dot) are used as a prefix."
+            placeholder="If left empty, the first 4 characters of the new type's code (after its last dot) are used as a prefix."
             type="text"
             className="form-field"
             value={state.schema.generatedCodePrefix ?? ""}
@@ -587,7 +609,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
           <CollectionSelect
             isReadOnly={mode === "view" && !isEditMode}
             label="Default collection"
-            description="Optional. Preselected when creating objects of this type; can be changed per object."
+            description="Optional. Preselected when creating objects of this type. Can be changed per object."
             value={state.schema.defaultCollection ?? ""}
             onChange={(value) =>
               dispatch({ type: "SET_DEFAULT_COLLECTION", payload: value })

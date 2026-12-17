@@ -14,6 +14,26 @@ export const logbookEntryCategory = "LOGBOOK_ENTRY";
 // on the type: the Location types are listed on the LOCATION property type (see locationTypes.ts).
 export const locationCategory = "LOCATION";
 
+// Object type metadata key ("true") marking the type as the default ancestor of new types of its
+// category: choosing the category in the Types page preselects it as ancestor. Set in the Settings.
+export const defaultAncestorMetadataKey = "defaultAncestor";
+
+/**
+ * The default ancestor of new types of a category, if one is set.
+ * @param types - The object types, fetched with their metadata.
+ * @param category - The category of the new type.
+ */
+export function getDefaultAncestor(
+  types: openbis.SampleType[],
+  category: string,
+): openbis.SampleType | undefined {
+  if (!category) return undefined;
+  return types.find(
+    (type) =>
+      getTypeCategory(type) === category && type.getMetaData()?.[defaultAncestorMetadataKey] === "true",
+  );
+}
+
 export const categoryLabels: Record<string, string> = {
   [instrumentCategory]: "Instrument",
   [componentCategory]: "Component",

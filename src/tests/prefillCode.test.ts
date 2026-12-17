@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { defaultCodePrefix, prefillCodeForAncestor } from "../apis/type/commonType";
+import { defaultCodePrefix, inheritDefaultCollection, prefillCodeForAncestor } from "../apis/type/commonType";
 
 describe("prefillCodeForAncestor", () => {
   test("prefills an empty code with the ancestor", () => {
@@ -40,5 +40,23 @@ describe("defaultCodePrefix", () => {
 
   test("uses the last non-empty part when the code ends with a dot", () => {
     expect(defaultCodePrefix("LASER.")).toBe("LASE");
+  });
+});
+
+describe("inheritDefaultCollection", () => {
+  test("takes the ancestor's collection when none is chosen", () => {
+    expect(inheritDefaultCollection("", "", "/LAB/EQ/LASERS")).toBe("/LAB/EQ/LASERS");
+  });
+
+  test("follows the new ancestor when the collection came from the previous one", () => {
+    expect(inheritDefaultCollection("/LAB/EQ/LASERS", "/LAB/EQ/LASERS", "/LAB/EQ/LENSES")).toBe("/LAB/EQ/LENSES");
+  });
+
+  test("is cleared with the ancestor it came from", () => {
+    expect(inheritDefaultCollection("/LAB/EQ/LASERS", "/LAB/EQ/LASERS", "")).toBe("");
+  });
+
+  test("keeps a collection the user chose", () => {
+    expect(inheritDefaultCollection("/LAB/EQ/MINE", "/LAB/EQ/LASERS", "/LAB/EQ/LENSES")).toBe("/LAB/EQ/MINE");
   });
 });

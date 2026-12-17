@@ -17,6 +17,7 @@ import {
 import {
   categoryMetadataKey,
   componentCategory,
+  defaultAncestorMetadataKey,
   getTypeCategory,
   instrumentCategory,
   legacyCategoryMetadataKey,
@@ -332,6 +333,7 @@ export async function removeObjectTypeFromIlog(
   const existingMetadata: Record<string, string> = { ...(sampleType.getMetaData() ?? {}) };
   delete existingMetadata[categoryMetadataKey];
   delete existingMetadata[legacyCategoryMetadataKey];
+  delete existingMetadata[defaultAncestorMetadataKey];
 
   const update = new openbis.SampleTypeUpdate();
   update.setTypeId(sampleType.getPermId());
@@ -340,6 +342,40 @@ export async function removeObjectTypeFromIlog(
   const props = new openbis.SynchronousOperationExecutionOptions();
   props.setExecuteInOrder(true);
   await api.executeOperations([new openbis.UpdateSampleTypesOperation([update])], props);
+}
+
+/**
+ * Set the default ancestor of new types of a category: the type of that category preselected as
+ * ancestor when the category is chosen in the Types page. Any other default of the category is
+ * cleared.
+ * @param api - The OpenBIS JavaScript facade instance.
+ * @param category - The category (e.g. "INSTRUMENT").
+ * @param code - The code of the type to use, "" for none.
+ */
+export async function setDefaultAncestor(
+  api: openbis.OpenBISJavaScriptFacade,
+  category: string,
+  code: string,
+): Promise<void> {
+  const types = await getIlogObjectTypes(api);
+  const updates = types
+    .filter((type) => getTypeCategory(type) === category)
+    .flatMap((type) => {
+      const isDefault = type.getMetaData()?.[defaultAncestorMetadataKey] === "true";
+      const shouldBeDefault = type.getCode() === code;
+      if (isDefault === shouldBeDefault) return [];
+      const update = new openbis.SampleTypeUpdate();
+      update.setTypeId(type.getPermId());
+      if (shouldBeDefault) {
+        update.getMetaData().put(defaultAncestorMetadataKey, "true");
+      } else {
+        update.getMetaData().remove([defaultAncestorMetadataKey]);
+      }
+      return [update];
+    });
+  if (updates.length > 0) {
+    await api.updateSampleTypes(updates);
+  }
 }
 
 /**
@@ -362,6 +398,10 @@ export async function setObjectTypeCategory(
 
   const existingMetadata: Record<string, string> = { ...(sampleType.getMetaData() ?? {}) };
   delete existingMetadata[legacyCategoryMetadataKey];
+  // A default ancestor of another category is not the default of its new category
+  if (getTypeCategory(sampleType) !== category) {
+    delete existingMetadata[defaultAncestorMetadataKey];
+  }
   const update = new openbis.SampleTypeUpdate();
   update.setTypeId(sampleType.getPermId());
   update.getMetaData().set([{ ...existingMetadata, [categoryMetadataKey]: category }]);

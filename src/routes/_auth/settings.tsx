@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ImportTypesToIlog } from "../../components/auth/ImportTypesToIlog";
+import { DefaultAncestors } from "../../components/auth/DefaultAncestors";
 import { AdminOnly } from "../../components/shared/AdminOnly";
 
 export const Route = createFileRoute("/_auth/settings")({
@@ -8,6 +9,7 @@ export const Route = createFileRoute("/_auth/settings")({
       <div className="md-size-div">
         <h2>Settings</h2>
         <ImportTypesToIlog />
+        <DefaultAncestors />
       </div>
     </AdminOnly>
   ),

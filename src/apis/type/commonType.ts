@@ -526,3 +526,19 @@ export function defaultCodePrefix(code: string): string {
   const lastPart = code.split(".").filter((part) => part.length > 0).pop() ?? code;
   return lastPart.slice(0, 4);
 }
+
+/**
+ * The default collection of a new type after its ancestor changes: the new ancestor's default
+ * collection, unless the user chose another one. A collection that is empty or was taken from the
+ * previous ancestor follows the new ancestor (and is cleared if it has none).
+ * @param current - The default collection chosen so far, "" for none.
+ * @param previousAncestorCollection - The previous ancestor's default collection, "" for none.
+ * @param newAncestorCollection - The new ancestor's default collection, "" for none.
+ */
+export function inheritDefaultCollection(
+  current: string,
+  previousAncestorCollection: string,
+  newAncestorCollection: string,
+): string {
+  return current === "" || current === previousAncestorCollection ? newAncestorCollection : current;
+}
