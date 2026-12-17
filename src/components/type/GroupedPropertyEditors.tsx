@@ -17,7 +17,8 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LockIcon from "@mui/icons-material/Lock";
 import { PropertyType, LocalPropertyTypeVariants } from "../../apis/propertyType/commonPropertyType";
-import { PropertyTypesSchema } from "../../apis/type/commonType";
+import { PropertyTypesSchema, countPropertyTypeUsage } from "../../apis/type/commonType";
+import { useGetAllObjectTypes } from "../../apis/type/useGetAllObjectTypes";
 import { useGetPropertyTypes } from "../../apis/propertyType/useGetPropertyTypes";
 import { produce, enableMapSet } from "immer";
 
@@ -142,10 +143,21 @@ export const GroupedPropertyEditors: React.FC<GroupedPropertyEditorsProps> = ({
   // Track properties added in this editing session so they can be detachable/editable
   const [newlyAdded, setNewlyAdded] = useState<Set<string>>(new Set());
 
-  // Get properties not already in the schema
-  const availableProperties = existingPropertyTypes.filter(
-    (prop) => !Object.values(schema).flat().some((p) => p.code === prop.code)
+  // How many object types each property type is assigned to
+  const allObjectTypesResult = useGetAllObjectTypes();
+  const usage = React.useMemo(
+    () => countPropertyTypeUsage(allObjectTypesResult.data ?? []),
+    [allObjectTypesResult.data]
   );
+
+  // Get properties not already in the schema: those not used by any type first, then those
+  // used by other types, each alphabetically
+  const availableProperties = existingPropertyTypes
+    .filter((prop) => !Object.values(schema).flat().some((p) => p.code === prop.code))
+    .sort((a, b) =>
+      Number((usage.get(a.code) ?? 0) > 0) - Number((usage.get(b.code) ?? 0) > 0) ||
+      a.code.localeCompare(b.code)
+    );
   const isExistingSelected = availableProperties.some((p) => p.code === propertySearchInput);
 
   const handleOpenAddPropertyModal = (group: string) => {
@@ -471,7 +483,11 @@ export const GroupedPropertyEditors: React.FC<GroupedPropertyEditorsProps> = ({
                   value={prop.code}
                   aria-label={prop.code}
                   endContent={
-                    <span style={{ color: "grey" }}>{prop.dataType}{prop.multivalued ? "[]" : ""}</span>
+                    <span style={{ color: "grey" }} className="whitespace-nowrap">
+                      {(usage.get(prop.code) ?? 0) > 0 &&
+                        `used by ${usage.get(prop.code)} type${usage.get(prop.code) === 1 ? "" : "s"} · `}
+                      {prop.dataType}{prop.multivalued ? "[]" : ""}
+                    </span>
                   }
                 >
                   {prop.code}

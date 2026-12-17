@@ -542,3 +542,18 @@ export function inheritDefaultCollection(
 ): string {
   return current === "" || current === previousAncestorCollection ? newAncestorCollection : current;
 }
+
+/**
+ * Count, per property type code, the object types it is assigned to.
+ * @param types - The object types, fetched with their property assignments.
+ */
+export function countPropertyTypeUsage(types: openbis.SampleType[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const type of types) {
+    for (const assignment of type.getPropertyAssignments() ?? []) {
+      const code = assignment.getPropertyType()?.getCode();
+      if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
