@@ -493,3 +493,36 @@ export function getTypeDisplayName(type: openbis.SampleType): string {
   const name = codeToTitleCase(type.getCode());
   return icon ? `${icon} ${name}` : name;
 }
+
+/**
+ * The code to show after the ancestor of a new type changes. The code is prefilled with
+ * `ANCESTOR.`, and the user can keep, complete or delete it. When the ancestor changes again, the
+ * previous ancestor's prefix is replaced and what was typed after it is kept. A code the user
+ * wrote without that prefix is left alone.
+ * @param code - The code entered so far.
+ * @param previousAncestor - The code of the previous ancestor, "" if there was none.
+ * @param newAncestor - The code of the new ancestor, "" if there is none.
+ */
+export function prefillCodeForAncestor(code: string, previousAncestor: string, newAncestor: string): string {
+  const previousPrefix = previousAncestor ? `${previousAncestor}.` : "";
+  let rest: string;
+  if (previousPrefix && code.toUpperCase().startsWith(previousPrefix.toUpperCase())) {
+    rest = code.slice(previousPrefix.length);
+  } else if (code === "") {
+    rest = "";
+  } else {
+    return code;
+  }
+  return newAncestor ? `${newAncestor}.${rest}` : rest;
+}
+
+/**
+ * The prefix of generated object codes when none is given: the first 4 characters of the type
+ * code's last part, so that subtypes such as `LASER.FIBER` (`FIBE`) don't share their
+ * ancestor's prefix (`LASE`).
+ * @param code - The type code.
+ */
+export function defaultCodePrefix(code: string): string {
+  const lastPart = code.split(".").filter((part) => part.length > 0).pop() ?? code;
+  return lastPart.slice(0, 4);
+}

@@ -26,6 +26,7 @@ import {
   convertOpenBISSampleTypeToObjectTypeDefinition,
   findAncestors,
   checkValidSubType,
+  prefillCodeForAncestor,
 } from "../../apis/type/commonType";
 import { LocalPrimitivePropertyType, OBJECT_SUBTYPES_KEY } from "../../apis/propertyType/commonPropertyType";
 import { useGetPropertyTypes } from "../../apis/propertyType/useGetPropertyTypes";
@@ -353,6 +354,15 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
     dispatch({ type: "SET_NEW_PROPERTY", payload: { group: propertyGroup, property: newProp } });
   };
 
+  // When creating a type, prefill its code with "ANCESTOR." after the ancestor changes
+  const prefillCode = (newAncestor: string) => {
+    if (mode !== "create") return;
+    const code = prefillCodeForAncestor(state.schema.code ?? "", state.schema.baseType ?? "", newAncestor);
+    if (code !== state.schema.code) {
+      dispatch({ type: "SET_CODE", payload: code });
+    }
+  };
+
   const handleSelectBaseType = (value: PropertyTypesSchema) => {
     dispatch({ 
       type: "SET_ALL_PROPERTYTYPES", 
@@ -468,6 +478,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
               // The INSTRUMENT and COMPONENT base types (if they exist) have the category as their code
               const newTemplate = objectTypes.find((el) => el.code === value);
               if (newTemplate !== undefined) {
+                prefillCode(newTemplate.code);
                 setObjectBaseType(newTemplate);
                 dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
               }
@@ -487,6 +498,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             defaultItems={getCurrentFilteredTypes()}
             onSelectionChange={(selection) => {
               const newTemplate = objectTypes.find((el) => el.code === selection);
+              prefillCode(newTemplate?.code ?? "");
               if (newTemplate !== undefined) {
                 setObjectBaseType(newTemplate);
                 dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
@@ -511,6 +523,9 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
             id="code"
             label="Code"
+            description={mode === "create" && state.schema.baseType
+              ? "Prefilled with the ancestor's code. Keep it, change it or delete it."
+              : undefined}
             type="text"
             className="form-field"
             value={state.schema.code ?? ""}
@@ -551,7 +566,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             id="prefix"
             isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
             label="Prefix"
-            placeholder="If left empty then the code's first 4 characters will be used as a prefix."
+            placeholder="If left empty, the first 4 characters of the code (after its last dot) are used as a prefix."
             type="text"
             className="form-field"
             value={state.schema.generatedCodePrefix ?? ""}
