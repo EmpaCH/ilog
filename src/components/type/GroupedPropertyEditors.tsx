@@ -17,7 +17,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LockIcon from "@mui/icons-material/Lock";
 import { PropertyType, LocalPropertyTypeVariants } from "../../apis/propertyType/commonPropertyType";
-import { PropertyTypesSchema, countPropertyTypeUsage } from "../../apis/type/commonType";
+import { PropertyTypesSchema, countPropertyTypeUsage, groupName, isSameGroup } from "../../apis/type/commonType";
 import { useGetAllObjectTypes } from "../../apis/type/useGetAllObjectTypes";
 import { useGetPropertyTypes } from "../../apis/propertyType/useGetPropertyTypes";
 import { produce, enableMapSet } from "immer";
@@ -250,9 +250,9 @@ export const GroupedPropertyEditors: React.FC<GroupedPropertyEditorsProps> = ({
     <>
       <Tabs value={selectedTab} onChange={handleTabChange}>
         {Object.keys(schema).map((propertyGroup, index) => {
-          const isDuplicate = Object.keys(schema).filter(
-        (group) => group === propertyGroup
-          ).length > 1;
+          const name = groupName(propertyGroup);
+          // Groups of the same name are merged when the type is saved
+          const isDuplicate = Object.keys(schema).filter((group) => isSameGroup(group, propertyGroup)).length > 1;
           return (
         <Tab
           key={`tab-${propertyGroup}-${index}`}
@@ -260,14 +260,25 @@ export const GroupedPropertyEditors: React.FC<GroupedPropertyEditorsProps> = ({
             <div
               contentEditable={!lockedGroups.includes(propertyGroup) && isEditMode}
               suppressContentEditableWarning={true}
+              onKeyDown={(e) => {
+                // Enter finishes the name instead of adding a line break
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
               onBlur={(e) => {
                 if (isViewOnly) return;
-                const newTitle = e.currentTarget.textContent || propertyGroup;
-                if (newTitle !== propertyGroup) {
+                // Keep spaces and line breaks around the name out of the saved name
+                const newTitle = (e.currentTarget.textContent ?? "").trim();
+                if (newTitle && newTitle !== name) {
                   onEvent({
                     type: "RENAME_GROUP",
                     payload: { newGroup: newTitle, oldGroup: propertyGroup },
                   });
+                } else {
+                  // An empty name keeps the old one
+                  e.currentTarget.textContent = name;
                 }
               }}
               style={{
@@ -278,10 +289,11 @@ export const GroupedPropertyEditors: React.FC<GroupedPropertyEditorsProps> = ({
                 cursor: lockedGroups.includes(propertyGroup) || isViewOnly
                   ? "default"
                   : "text",
-                color: isDuplicate ? "red" : "inherit",
+                fontStyle: isDuplicate ? "italic" : "normal",
               }}
+              title={isDuplicate ? "Merged with the other groups of this name when the type is saved" : undefined}
             >
-              {propertyGroup}
+              {name}
             </div>
           }
           draggable={false}
@@ -461,7 +473,7 @@ export const GroupedPropertyEditors: React.FC<GroupedPropertyEditorsProps> = ({
       })}
       <Modal size="2xl" isOpen={showAddPropertyModal} onOpenChange={setShowAddPropertyModal}>
         <ModalContent>
-          <ModalHeader>Add Property to {selectedPropertyGroup}</ModalHeader>
+          <ModalHeader>Add Property to {groupName(selectedPropertyGroup)}</ModalHeader>
           <ModalBody>
             <p style={{ color: "rgb(243, 18, 96)" }} className="mb-4">
               You can either select one of the already existing property types or create a new one.

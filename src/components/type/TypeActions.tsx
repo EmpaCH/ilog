@@ -1,5 +1,5 @@
 import { PropertyType } from "../../apis/propertyType/commonPropertyType";
-import { PropertyTypesSchema, ObjectTypeDefinition } from "../../apis/type/commonType";
+import { PropertyTypesSchema, ObjectTypeDefinition, uniqueGroupKey } from "../../apis/type/commonType";
 import { produce } from "immer";
 import { EMPTY_TYPE_DEFINITION } from "../../apis/shared/common";
 
@@ -121,31 +121,18 @@ export const typeCreatorReducer =  (state: TypeCreatorState, action: TypeCreator
             // No-op if the group name is unchanged
             break;
           }
-          const propertyTypes = draft.schema.propertyTypes;
-          // If the new group already exists, merge properties and deduplicate by code
-          if (propertyTypes[newGroup]) {
-            const merged = [
-              ...propertyTypes[newGroup],
-              ...propertyTypes[oldGroup]
-            ];
-            // Deduplicate by property code
-            const seen = new Set<string>();
-            propertyTypes[newGroup] = merged.filter((p) => {
-              if (seen.has(p.code)) return false;
-              seen.add(p.code);
-              return true;
-            });
-          } else {
-            propertyTypes[newGroup] = propertyTypes[oldGroup];
-          }
-          delete propertyTypes[oldGroup];
-          // Rebuild propertyTypes to preserve order, replacing oldGroup with newGroup in the same position
-          const groupOrder = Object.keys(propertyTypes);
-          // Use a loose accumulator type so we can assign either kind of schema
-          draft.schema.propertyTypes = groupOrder.reduce((acc: any, key: string) => {
-            acc[key] = propertyTypes[key];
-            return acc;
-          }, {});
+          // A group renamed to the name of another group stays a group of its own until the type
+          // is saved, where groups of the same name are merged (see mergeGroupsByName)
+          const newKey = uniqueGroupKey(
+            newGroup,
+            Object.keys(draft.schema.propertyTypes).filter((key) => key !== oldGroup)
+          );
+          // Rebuild the groups to keep their order, with the renamed group in its place
+          draft.schema.propertyTypes = Object.fromEntries(
+            Object.entries(draft.schema.propertyTypes).map(([key, properties]) =>
+              key === oldGroup ? [newKey, properties] : [key, properties]
+            )
+          );
         }
         break;        
       case "SET_NEW_PROPERTY":

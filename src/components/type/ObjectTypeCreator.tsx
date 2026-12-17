@@ -29,6 +29,7 @@ import {
   checkValidSubType,
   findDescendants,
   hasExistingAncestor,
+  mergeGroupsByName,
   switchAncestorProperties,
   prefillCodeForAncestor,
   inheritDefaultCollection,
@@ -291,11 +292,11 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
       }
     }
 
-    // Clean schema: remove typeId if not a number from all properties
+    // Clean schema: merge the groups of the same name and remove typeId if not a number from all properties
     const cleanSchema = {
       ...state.schema,
       propertyTypes: Object.fromEntries(
-        Object.entries(state.schema.propertyTypes).map(([group, props]) => [
+        Object.entries(mergeGroupsByName(state.schema.propertyTypes as PropertyTypesSchema)).map(([group, props]) => [
           group,
           props.map((prop: any) => {
             // Create a clean copy without typeId if it's not a number
@@ -699,7 +700,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             lockedPropertyCodes={lockedPropertyCodes}
             onEvent={handlePropertyEditorEvents}
             lockedGroups={lockedGroups}
-            isViewOnly={mode === "view" || !isEditMode}
+            isViewOnly={!isEditMode}
             isEditMode={mode === "create" || mode === "edit" || (mode === "view" && isEditMode)}
           />
 

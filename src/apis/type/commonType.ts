@@ -375,6 +375,56 @@ export function findAncestors(
   return inner(type, allTypes);
 }
 
+// A property group renamed to the name of another group keeps its own tab until the type is
+// saved: its key gets this invisible separator and a number, which `groupName` leaves out
+const duplicateGroupMarker = "⁣";
+
+/**
+ * The name of a property group, as shown and saved, from its key in the editor.
+ * @param key - The key of the group in the property types schema.
+ */
+export function groupName(key: string): string {
+  return key.split(duplicateGroupMarker)[0];
+}
+
+/**
+ * Whether two group keys name the same group: names that differ only in case or spacing, such as
+ * `General Info` and `general  info`, are the same group.
+ * @param a - A group key or name.
+ * @param b - Another group key or name.
+ */
+export function isSameGroup(a: string, b: string): boolean {
+  const normalize = (key: string) => groupName(key).replace(/\s+/g, " ").trim().toLowerCase();
+  return normalize(a) === normalize(b);
+}
+
+/**
+ * The key for a group of the given name: the name itself, or the name with a hidden number when
+ * another group already has that name.
+ * @param name - The name of the group.
+ * @param existingKeys - The keys of the other groups.
+ */
+export function uniqueGroupKey(name: string, existingKeys: string[]): string {
+  if (!existingKeys.some((key) => isSameGroup(key, name))) return name;
+  let n = 2;
+  while (existingKeys.includes(`${name}${duplicateGroupMarker}${n}`)) n++;
+  return `${name}${duplicateGroupMarker}${n}`;
+}
+
+/**
+ * Merge the groups that have the same name, for saving: the properties of a later group are added
+ * after those of the first group of that name, which keeps its position and its spelling.
+ * @param schema - The properties by group key.
+ */
+export function mergeGroupsByName(schema: PropertyTypesSchema): PropertyTypesSchema {
+  const merged: PropertyTypesSchema = {};
+  for (const [key, properties] of Object.entries(schema)) {
+    const name = Object.keys(merged).find((existing) => isSameGroup(existing, key)) ?? groupName(key);
+    merged[name] = [...(merged[name] ?? []), ...properties];
+  }
+  return merged;
+}
+
 /**
  * Find the codes of all types derived from a type: its children, their children, and so on.
  * @param code - The code of the type.
@@ -443,9 +493,11 @@ export function switchAncestorProperties(
     }
   }
   const present = new Set(Object.values(result).flat().map((property) => property.code.toUpperCase()));
-  for (const [section, properties] of Object.entries(newAncestor ?? {})) {
+  for (const [ancestorSection, properties] of Object.entries(newAncestor ?? {})) {
     const missing = properties.filter((property) => !present.has(property.code.toUpperCase()));
     if (missing.length > 0) {
+      // Into the type's group of the same name, if it has one
+      const section = Object.keys(result).find((key) => isSameGroup(key, ancestorSection)) ?? ancestorSection;
       result[section] = [...(result[section] ?? []), ...missing];
       missing.forEach((property) => present.add(property.code.toUpperCase()));
     }
@@ -467,33 +519,13 @@ export function convertPropertyAssignmentsToPropertyTypesSchema(
     (a, b) => (a.getOrdinal() ?? 0) - (b.getOrdinal() ?? 0)
   );
 
-  const sections = propertyAssignments
-    .map((assignment) => {
-      const section = assignment.getSection();
-      return (section && section.trim()) || iLogGeneralInfoGroup;
-    })
-    .filter((section, index, self) => {
-      return self.indexOf(section) === index;
-    });
-
-  sections.forEach((section) => {
-    const propertyTypesBySection = propertyAssignments
-      .filter((assignment) => {
-        const assignmentSection = assignment.getSection();
-        const normalizedSection = (assignmentSection && assignmentSection.trim()) || iLogGeneralInfoGroup;
-        return normalizedSection === section;
-      })
-      .map((assignment) => {
-        return assignment.getPropertyType();
-      });
-
-    // Convert property types (converted values are local variants)
-    const convertedProperties = propertyTypesBySection.map(convertOpenBISPropertyType);
-
-    if (convertedProperties.length > 0) {
-      propertyTypes[section] = convertedProperties;
-    }
-  });
+  // Sections that differ only in case or spacing are one group, named as the first of them
+  for (const assignment of propertyAssignments) {
+    const section = assignment.getSection()?.trim() || iLogGeneralInfoGroup;
+    const group = Object.keys(propertyTypes).find((key) => isSameGroup(key, section)) ?? section;
+    // Converted values are local variants
+    propertyTypes[group] = [...(propertyTypes[group] ?? []), convertOpenBISPropertyType(assignment.getPropertyType())];
+  }
 
   return propertyTypes;
 }
