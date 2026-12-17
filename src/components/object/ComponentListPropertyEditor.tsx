@@ -28,6 +28,7 @@ import { usePreviewImages } from "../../apis/dataset/useDatasets";
 import { colorMetadataKey } from "../../apis/shared/environment";
 import { componentCategory, getSampleCategory, instrumentCategory } from "../../apis/shared/category";
 import { isLogbookEntry } from "../../apis/logbook/LogbookEntryAPI";
+import { getTypeDisplayName } from "../../apis/type/commonType";
 
 interface ComponentListPropertyEditorProps {
   dispatch: React.Dispatch<any>;
@@ -114,6 +115,14 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
   // Fetch missing selected objects (only first, since single select)
   const missingObjectQuery = useGetObjectByPermId(missingSelectedPermIds.length > 0 ? missingSelectedPermIds[0] : undefined);
   const [componentTypes, setComponentTypes] = useState<string[]>([]);
+  // The name shown for each type code in the type filter
+  const typeDisplayNames = useMemo(() => {
+    const names: Record<string, string> = {};
+    for (const component of allComponents) {
+      names[component.getType().getCode()] = getTypeDisplayName(component.getType());
+    }
+    return names;
+  }, [allComponents]);
   const [codeFilter, setCodeFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState<Selection>(new Set([]));
   const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
@@ -434,7 +443,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
           }}
         >
           <TableCell>{component.getProperty("NAME")}</TableCell>
-          <TableCell style={{ color: component.getType().getMetaData()[colorMetadataKey] }}>{ component.getType().getDescription() || component.getType().getCode() }</TableCell>
+          <TableCell style={{ color: component.getType().getMetaData()[colorMetadataKey] }}>{getTypeDisplayName(component.getType())}</TableCell>
           <TableCell>{parentEntry}</TableCell>
           <TableCell>{(component.getProperty("VALID_FROM") && typeof component.getProperty("VALID_FROM") === "string" && component.getProperty("VALID_FROM").includes("T"))
             ? component.getProperty("VALID_FROM").replace("T", " ").split(".")[0]
@@ -574,7 +583,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
                 >
                   {componentTypes.map((type) => (
                     <DropdownItem key={type}>
-                      {type}
+                      {typeDisplayNames[type] ?? type}
                     </DropdownItem>
                   ))}
                 </DropdownMenu>
