@@ -12,6 +12,8 @@ export type TypeCreatorActions =
   | { type: "SET_COLOR"; payload: string }
   | { type: "SET_ICON"; payload: string }
   | { type: "SET_BASE_TYPE"; payload: { newBaseType: ObjectTypeDefinition } }
+  // Set the ancestor of an existing type, with its properties merged in by the caller
+  | { type: "SET_ANCESTOR"; payload: { baseType: string; propertyTypes: PropertyTypesSchema } }
   | {
       type: "SET_NEW_PROPERTY";
       payload: { property: PropertyType; group: string };
@@ -77,6 +79,10 @@ export const typeCreatorReducer =  (state: TypeCreatorState, action: TypeCreator
         draft.schema.baseType = action.payload.newBaseType.code;
         // extend current propertyTypes with base types
         draft.schema.propertyTypes = action.payload.newBaseType.propertyTypes;
+        break;
+      case "SET_ANCESTOR":
+        draft.schema.baseType = action.payload.baseType;
+        draft.schema.propertyTypes = action.payload.propertyTypes;
         break;
       case "SET_OBJECT_TYPE_TEMPLATE":
         draft.schema = action.payload.objecttypetemplate;

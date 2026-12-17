@@ -27,6 +27,9 @@ import {
   convertOpenBISSampleTypeToObjectTypeDefinition,
   findAncestors,
   checkValidSubType,
+  findDescendants,
+  hasExistingAncestor,
+  switchAncestorProperties,
   prefillCodeForAncestor,
   inheritDefaultCollection,
 } from "../../apis/type/commonType";
@@ -116,13 +119,50 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
     // The actual filtering is now done by getCurrentFilteredTypes()
   };
 
+  // The type as saved, when editing or viewing one
+  const savedType = mode === "create"
+    ? undefined
+    : objectTypes.find((type) => type.code.toUpperCase() === objectTypeCode.toUpperCase());
+  // An existing type can get an ancestor once; after that it can't be changed or removed
+  const isAncestorLocked = savedType !== undefined && hasExistingAncestor(
+    savedType.baseType,
+    objectTypes.map((type) => type.code)
+  );
+  // Types derived from the edited type can't become its ancestor: that would make a cycle
+  const descendantCodes = useMemo(
+    () => (savedType ? findDescendants(savedType.code, objectTypes) : new Set<string>()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [savedType?.code, allObjectTypesResult.data]
+  );
+
   // Get the current filtered types based on the selected collection type
   const getCurrentFilteredTypes = () => {
     if (!state.schema.category) return [];
     return objectTypes.filter((oj) => {
       const matchesCollection = oj.category && oj.category === state.schema.category;
       const isNotCurrentType = mode === "create" || oj.code !== state.schema.code;
-      return matchesCollection && isNotCurrentType;
+      return matchesCollection && isNotCurrentType && !descendantCodes.has(oj.code.toUpperCase());
+    });
+  };
+
+  // When editing a type without an ancestor, after one is chosen: keep the type's own properties
+  // and add the ancestor's, instead of replacing them as for a new type
+  const selectAncestorOfExistingType = (newAncestor: ObjectTypeDefinition | undefined) => {
+    const previousAncestor = objectTypes.find((type) => type.code === state.schema.baseType);
+    const savedCodes = new Set(
+      Object.values(savedType?.propertyTypes ?? {}).flat().map((property) => property.code)
+    );
+    const propertyTypes = switchAncestorProperties(
+      state.schema.propertyTypes as PropertyTypesSchema,
+      savedCodes,
+      previousAncestor?.propertyTypes as PropertyTypesSchema | undefined,
+      newAncestor?.propertyTypes as PropertyTypesSchema | undefined,
+    );
+    setObjectBaseType(newAncestor ?? EMPTY_TYPE_DEFINITION);
+    dispatch({
+      type: "SET_ANCESTOR",
+      // Clearing the choice goes back to the saved value (a missing ancestor is kept as it is)
+      payload: { baseType: newAncestor?.code ?? savedType?.baseType ?? "", propertyTypes },
     });
   };
 
@@ -356,14 +396,15 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
     dispatch({ type: "SET_NEW_PROPERTY", payload: { group: propertyGroup, property: newProp } });
   };
 
-  // When creating a type, after its ancestor changes: prefill the code with "ANCESTOR." and take
-  // over the ancestor's default collection, unless the user wrote or chose their own
+  // After the ancestor changes: take over the ancestor's default collection, unless the user chose
+  // their own, and when creating a type, prefill its code with "ANCESTOR." unless the user wrote their own
   const applyAncestorDefaults = (newAncestor: ObjectTypeDefinition | undefined) => {
-    if (mode !== "create") return;
     const previousAncestor = objectTypes.find((type) => type.code === state.schema.baseType);
-    const code = prefillCodeForAncestor(state.schema.code ?? "", state.schema.baseType ?? "", newAncestor?.code ?? "");
-    if (code !== state.schema.code) {
-      dispatch({ type: "SET_CODE", payload: code });
+    if (mode === "create") {
+      const code = prefillCodeForAncestor(state.schema.code ?? "", state.schema.baseType ?? "", newAncestor?.code ?? "");
+      if (code !== state.schema.code) {
+        dispatch({ type: "SET_CODE", payload: code });
+      }
     }
     const collection = inheritDefaultCollection(
       state.schema.defaultCollection ?? "",
@@ -512,15 +553,22 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
           </RadioGroup>
 
           <Autocomplete
-            isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
+            isReadOnly={(mode === "view" && !isEditMode) || isAncestorLocked}
             label="Does it have an ancestor?"
             placeholder="Type to search..."
+            description={mode !== "create" && isEditMode && !isAncestorLocked
+              ? "Can be set once: after saving, the ancestor can't be changed or removed."
+              : undefined}
             className="form-field"
             selectedKey={state.schema.baseType || null}
             defaultItems={getCurrentFilteredTypes()}
             onSelectionChange={(selection) => {
               const newTemplate = objectTypes.find((el) => el.code === selection);
               applyAncestorDefaults(newTemplate);
+              if (mode !== "create") {
+                selectAncestorOfExistingType(newTemplate);
+                return;
+              }
               if (newTemplate !== undefined) {
                 setObjectBaseType(newTemplate);
                 dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
@@ -690,6 +738,10 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
                       // revert to saved schema when cancelling edits
                       if (savedSchema) {
                         dispatch({ type: "SET_OBJECT_TYPE_TEMPLATE", payload: { objecttypetemplate: savedSchema } });
+                        // An ancestor chosen while editing no longer locks properties
+                        setObjectBaseType(
+                          objectTypes.find((type) => type.code === savedSchema.baseType) ?? EMPTY_TYPE_DEFINITION
+                        );
                       }
                       setIsEditMode(false);
                     } else if (mode === "edit") {

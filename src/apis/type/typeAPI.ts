@@ -8,6 +8,7 @@ import {
 import {
   ObjectTypeDefinition,
   PropertyTypesSchema,
+  findDescendants,
 } from "./commonType";
 import { getPropertyTypes } from "../propertyType/propertyTypeAPI";
 import {
@@ -223,21 +224,10 @@ export function planSubtypePropertyAdditions(
   allTypes: openbis.SampleType[],
 ): openbis.SampleTypeUpdate[] {
   const parentCode = parent.code.toUpperCase();
-  // Derived types: every type whose chain of base types leads to the parent
-  const baseTypeByCode = new Map(
-    allTypes.map((t) => [t.getCode(), t.getMetaData()?.["baseType"]?.toUpperCase()])
+  const descendants = findDescendants(
+    parentCode,
+    allTypes.map((t) => ({ code: t.getCode(), baseType: t.getMetaData()?.["baseType"] }))
   );
-  const isDescendant = (code: string): boolean => {
-    const seen = new Set<string>();
-    let base = baseTypeByCode.get(code);
-    // `seen` guards against a cycle in badly edited metadata
-    while (base && !seen.has(base)) {
-      if (base === parentCode) return true;
-      seen.add(base);
-      base = baseTypeByCode.get(base);
-    }
-    return false;
-  };
 
   const parentProperties = Object.entries(parent.propertyTypes).flatMap(([section, properties]) =>
     properties.map((property) => ({ code: property.code.toUpperCase(), section }))
@@ -245,7 +235,7 @@ export function planSubtypePropertyAdditions(
 
   const updates: openbis.SampleTypeUpdate[] = [];
   for (const type of allTypes) {
-    if (type.getCode() === parentCode || !isDescendant(type.getCode())) continue;
+    if (type.getCode() === parentCode || !descendants.has(type.getCode().toUpperCase())) continue;
     const assignments = type.getPropertyAssignments() ?? [];
     const assigned = new Set(assignments.map((a) => a.getPropertyType()?.getCode()));
     const missing = parentProperties.filter((p) => !assigned.has(p.code));

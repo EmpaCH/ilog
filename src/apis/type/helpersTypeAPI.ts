@@ -10,6 +10,7 @@ import {
   ObjectTypeDefinition,
   StructuredCreations,
   defaultCodePrefix,
+  hasExistingAncestor,
 } from "./commonType";
 import {
   convertPropertyTypeToCreation,
@@ -361,6 +362,11 @@ export function convertObjectTypeDefinitionToUpdateOperations(
   update.setGeneratedCodePrefix(newPrefix.toUpperCase());
   update.setListable(true);
   setIlogMetadata(update, objectDefinition);
+  // An ancestor is set once: a saved one is never changed or removed (see hasExistingAncestor)
+  const savedAncestor = existingObjectType.getMetaData()?.["baseType"];
+  if (objectDefinition.baseType && !hasExistingAncestor(savedAncestor, existingObjectTypes.map((type) => type.getCode()))) {
+    update.getMetaData().put("baseType", objectDefinition.baseType);
+  }
 
   const assignmentUpdates = new openbis.PropertyAssignmentListUpdateValue();
 

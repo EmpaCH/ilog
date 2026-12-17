@@ -376,6 +376,84 @@ export function findAncestors(
 }
 
 /**
+ * Find the codes of all types derived from a type: its children, their children, and so on.
+ * @param code - The code of the type.
+ * @param allTypes - All types, with the code of their ancestor in `baseType`.
+ */
+export function findDescendants(
+  code: string,
+  allTypes: { code: string; baseType?: string }[],
+): Set<string> {
+  const descendants = new Set<string>();
+  const toVisit = [code.toUpperCase()];
+  while (toVisit.length > 0) {
+    const parent = toVisit.pop()!;
+    for (const type of allTypes) {
+      const typeCode = type.code.toUpperCase();
+      // Checking `descendants` also stops at a cycle in badly edited metadata
+      if (type.baseType?.toUpperCase() === parent && !descendants.has(typeCode)) {
+        descendants.add(typeCode);
+        toVisit.push(typeCode);
+      }
+    }
+  }
+  return descendants;
+}
+
+/**
+ * Whether a type has an ancestor that exists. An ancestor is set once and can't be changed or
+ * removed afterwards; a type whose `baseType` names a type that doesn't exist (such as `ILOG`,
+ * written by older iLog versions) counts as having none, so it can still get one.
+ * @param baseType - The code of the type's ancestor as saved, if any.
+ * @param allTypeCodes - The codes of all types.
+ */
+export function hasExistingAncestor(baseType: string | undefined, allTypeCodes: string[]): boolean {
+  return !!baseType && allTypeCodes.some((code) => code.toUpperCase() === baseType.toUpperCase());
+}
+
+/**
+ * The properties of an existing type after its (not yet saved) ancestor changes. The type keeps
+ * its own properties and gets the new ancestor's properties it lacks, in the same section as in
+ * the ancestor, after the section's own properties. Properties that only came from the previously
+ * chosen ancestor, and that the saved type doesn't have, are taken away again.
+ * @param current - The properties shown in the editor.
+ * @param savedCodes - The codes of the properties the saved type has.
+ * @param previousAncestor - The properties of the ancestor chosen before, if any.
+ * @param newAncestor - The properties of the newly chosen ancestor, if any.
+ */
+export function switchAncestorProperties(
+  current: PropertyTypesSchema,
+  savedCodes: Set<string>,
+  previousAncestor: PropertyTypesSchema | undefined,
+  newAncestor: PropertyTypesSchema | undefined,
+): PropertyTypesSchema {
+  const upperSaved = new Set([...savedCodes].map((code) => code.toUpperCase()));
+  const toRemove = new Set(
+    Object.values(previousAncestor ?? {})
+      .flat()
+      .map((property) => property.code.toUpperCase())
+      .filter((code) => !upperSaved.has(code))
+  );
+  const result: PropertyTypesSchema = {};
+  for (const [section, properties] of Object.entries(current)) {
+    const kept = properties.filter((property) => !toRemove.has(property.code.toUpperCase()));
+    // A section emptied only by taking the previous ancestor's properties away goes with them
+    if (kept.length > 0 || properties.length === 0) {
+      result[section] = kept;
+    }
+  }
+  const present = new Set(Object.values(result).flat().map((property) => property.code.toUpperCase()));
+  for (const [section, properties] of Object.entries(newAncestor ?? {})) {
+    const missing = properties.filter((property) => !present.has(property.code.toUpperCase()));
+    if (missing.length > 0) {
+      result[section] = [...(result[section] ?? []), ...missing];
+      missing.forEach((property) => present.add(property.code.toUpperCase()));
+    }
+  }
+  return result;
+}
+
+/**
  * Adds property types to an openBIS object type.
  * @param objectType - The openBIS object type to add property types to.
  */
