@@ -194,7 +194,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
       });
       setComponentTypes([...new Set(componentTypes)]);
     }
-  }, [getObjectsResult.status, getObjectsResult.data, objectType, objectSubtypes, storedCurrentObjectPermId, currentInstrumentPermId, logentries]);
+  }, [getObjectsResult.status, getObjectsResult.data, objectType, objectSubtypes, storedCurrentObjectPermId, currentInstrumentPermId, logentries, isReadOnly, onlyIlog]);
 
   // Separately, additively merge a missing selected object into allComponents.
   // Keeping this decoupled prevents an oscillation loop: if we merged and removed
@@ -331,12 +331,13 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
 
   // A component's LOCATION can now point at either an instrument (attached) or a
   // location such as a room (just parked there) - only the former should count as "in use" below.
-  const instrumentPermIds = useMemo(() => {
-    if (getObjectsResult.status !== "success") return new Set<string>();
-    return new Set(
+  // Instrument permId -> display name, to say which instrument a component is attached to.
+  const instrumentNames = useMemo(() => {
+    if (getObjectsResult.status !== "success") return new Map<string, string>();
+    return new Map(
       getObjectsResult.data
         .filter((o) => getSampleCategory(o) === instrumentCategory)
-        .map((o) => o.getPermId().getPermId())
+        .map((o) => [o.getPermId().getPermId(), o.getProperty("NAME") || o.getCode()])
     );
   }, [getObjectsResult.status, getObjectsResult.data]);
 
@@ -350,14 +351,14 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
           const location = c.getProperty("LOCATION");
           if (!location || location === "" || location === "-") return false;
           // A location (e.g. a room) isn't an instrument attachment - still free to attach.
-          if (!instrumentPermIds.has(location)) return false;
+          if (!instrumentNames.has(location)) return false;
           // If creating a new instrument (no permId yet), any assigned component is disabled.
           // If editing, only disable if assigned to a DIFFERENT instrument.
           return !currentInstrumentPermId || location !== currentInstrumentPermId;
         })
         .map((c) => c.getPermId().getPermId())
     );
-  }, [allComponents, currentInstrumentPermId, isReadOnly, usedForLogentry, instrumentPermIds]);
+  }, [allComponents, currentInstrumentPermId, isReadOnly, usedForLogentry, instrumentNames]);
 
   const sortComponents = (descriptor: SortDescriptor) => {
     const sortedComponents = [...components].sort((a, b) => {
@@ -494,7 +495,26 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
           {isSelected ? (
             <span className="text-xs text-brown-600 font-medium">Selected</span>
           ) : isDisabled ? (
-            <span className="text-xs text-red-500">Already in use</span>
+            <span className="text-xs text-red-500">
+              Attached to{" "}
+              {instrumentNames.has(component.getProperty("LOCATION")) ? (
+                <Link
+                  to="/objects/creator"
+                  search={{ mode: "view", permid: component.getProperty("LOCATION") } as any}
+                  // Disabled rows only show up while editing, so keep the unsaved changes here
+                  target="_blank"
+                  className="underline hover:text-red-700"
+                  onPointerDown={stop}
+                  onMouseDown={stop}
+                  onClick={stop}
+                  onKeyDown={stop}
+                >
+                  {instrumentNames.get(component.getProperty("LOCATION"))}
+                </Link>
+              ) : (
+                "another instrument"
+              )}
+            </span>
           ) : (
             <span className="text-xs text-green-600">Available</span>
           )}
