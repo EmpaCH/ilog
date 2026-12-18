@@ -176,7 +176,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
 
       if (newOpenbisSample) {
         // Determine parent roles from parents list. Prefer explicit parent relationship.
-        // Parent stored in the logbook collection is considered a logbook-entry parent.
+        // A parent of a logbook entry type is the parent logbook entry; any other parent is the object.
         let foundParentObjectPermId = "";
         let foundParentLogbookEntryPermId = "";
         const parents = newOpenbisSample.getParents();

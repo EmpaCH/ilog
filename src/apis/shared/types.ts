@@ -72,7 +72,7 @@ export const INSTRUMENT_SCHEMA: PropertyTypesSchema = {
 };
 
 // Logbook entry schema.
-// Logbook entry types are recognized by their category, entries by being stored in the logbook collection.
+// Logbook entry types are recognized by their category, and so are their entries, in whatever collection they are stored.
 // VALID_FROM is always written by the logbook entry creator.
 export const LOGBOOK_ENTRY_SCHEMA: PropertyTypesSchema = {
   [iLogGeneralInfoGroup]: [
