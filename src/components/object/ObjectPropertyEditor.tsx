@@ -7,7 +7,6 @@ import { LocalPropertyTypeVariants } from "../../apis/propertyType/commonPropert
 interface ObjectPropertyEditorsProps {
   state: ObjectCreatorState;
   dispatch?: React.Dispatch<ObjectCreatorActions>;
-  hiddenPropertyCodes?: string[];
   currentObjectPermId?: string;
   onSelectedComponentsChange?: (propertyCode: string, permIds: string[]) => void;
   currentInstrumentPermId?: string;
@@ -19,7 +18,6 @@ interface ObjectPropertyEditorsProps {
 export const ObjectPropertyEditor: React.FC<ObjectPropertyEditorsProps> = ({
   state,
   dispatch,
-  hiddenPropertyCodes,
   currentObjectPermId,
   onSelectedComponentsChange,
   currentInstrumentPermId,
@@ -65,7 +63,6 @@ export const ObjectPropertyEditor: React.FC<ObjectPropertyEditorsProps> = ({
             {selectedTab === index && (
               <div style={{ marginTop: "1rem"}}>
                 {properties
-                  .filter((property) => !hiddenPropertyCodes?.includes(property.code))
                   .map((property) => (
                     <div
                       key={property.code}

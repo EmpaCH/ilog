@@ -31,7 +31,7 @@ import {
   // ReconstructedHistory,
   LogbookEntryDefinition,
 } from "../../apis/logbook/commonLogbookEntry";
-import { defaultCollectionMetadataKey, legacyIlogPropertyCodes } from "../../apis/shared/environment";
+import { defaultCollectionMetadataKey } from "../../apis/shared/environment";
 import { CollectionSelect } from "../shared/CollectionSelect";
 import { isLogbookEntry } from "../../apis/logbook/LogbookEntryAPI";
 import {
@@ -442,10 +442,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
             isReadOnly={mode === "view" && !isEditMode}
             state={state}
             dispatch={dispatch}
-            hiddenPropertyCodes={[
-              ...legacyIlogPropertyCodes,
-              "VALID_FROM",
-            ]}
+            hiddenPropertyCodes={["VALID_FROM"]}
           />) : (
           <p className="text-gray-500">
             Please select a type.

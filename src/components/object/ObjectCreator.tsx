@@ -35,7 +35,6 @@ import {
 } from "../../apis/object/helpersObjectAPI";
 import { ObjectDefinition } from "../../apis/object/commonObject";
 import {
-  legacyIlogPropertyCodes,
   defaultCollectionMetadataKey,
 } from "../../apis/shared/environment";
 import {
@@ -940,7 +939,6 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
               <ObjectPropertyEditor
                 state={state}
                 dispatch={dispatch}
-                hiddenPropertyCodes={legacyIlogPropertyCodes}
                 currentObjectPermId={objectPermId}
                 onSelectedComponentsChange={(propertyCode, permIds) => {
                   // Track every object selection: whether a selected object is a component

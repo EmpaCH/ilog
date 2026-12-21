@@ -87,7 +87,7 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
 - **Object and administrative-data import/export, and type export/import.** These only worked against a localhost openBIS and wrote into the fixed Lab 205 locations.
 - The start-up code meant to create the `ELN_PREVIEW` dataset type. It never actually ran. iLog relies on the ELN providing that type.
 
-The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existing types. iLog only hides them in forms (see [lab205-migration.md](lab205-migration.md#4-removing-the-lab-205-leftovers)).
+The legacy properties `ILOG` and `ILOG_LOGBOOK` are **not** deleted from existing types by iLog. They are unassigned in openBIS (see [lab205-migration.md](lab205-migration.md#4-removing-the-lab-205-leftovers)); until then, iLog shows them like any other property.
 
 ### Login (merged to master via `fix-login`)
 

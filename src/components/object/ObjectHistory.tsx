@@ -10,7 +10,6 @@ import {
   convertOpenBISPropertyHistoryEntryListToObjectDefinition,
 } from "../../apis/object/helpersObjectAPI";
 import { GroupedHistory } from "../../apis/object/commonObject";
-import { legacyIlogPropertyCodes } from "../../apis/shared/environment";
 import { getSampleCategory, instrumentCategory } from "../../apis/shared/category";
 import { ObjectPropertyEditor } from "./ObjectPropertyEditor";
 import {
@@ -32,7 +31,6 @@ interface DiffEntry {
 function computeDiff(
   prev: Record<string, any> | null,
   curr: Record<string, any>,
-  hiddenCodes: string[],
 ): DiffEntry[] {
   const changes: DiffEntry[] = [];
   const allKeys = new Set([
@@ -40,7 +38,6 @@ function computeDiff(
     ...(prev ? Object.keys(prev) : []),
   ]);
   for (const key of allKeys) {
-    if (hiddenCodes.includes(key)) continue;
     const oldVal = prev ? (prev[key] ?? null) : null;
     const newVal = curr[key] ?? null;
     const oldStr = Array.isArray(oldVal) ? oldVal.join(', ') : (oldVal ?? '');
@@ -155,7 +152,7 @@ export const ObjectHistory: React.FC<ObjectHistoryProps> = ({ objectPermId }) =>
           const ts = timestamps[i].toString();
           const prevTs = i > 0 ? timestamps[i - 1].toString() : null;
           const prevValues = prevTs ? groupedHistory[prevTs].propertyValues : null;
-          diffs[ts] = computeDiff(prevValues, groupedHistory[ts].propertyValues, legacyIlogPropertyCodes);
+          diffs[ts] = computeDiff(prevValues, groupedHistory[ts].propertyValues);
         }
 
         setHistory(groupedHistory);
@@ -220,7 +217,6 @@ export const ObjectHistory: React.FC<ObjectHistoryProps> = ({ objectPermId }) =>
                   <ObjectPropertyEditor
                     isReadOnly={true}
                     state={history[timestampStr]}
-                    hiddenPropertyCodes={legacyIlogPropertyCodes}
                   />
                 </CardBody>
               </Card>
