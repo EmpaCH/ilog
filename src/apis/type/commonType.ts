@@ -555,14 +555,9 @@ export function convertOpenBISSampleTypeToObjectTypeDefinition(
   };
 }
 
-// Older iLog versions saved the icon at the start of the description:
-// a leading run of symbols (e.g. an emoji) followed by whitespace counts as the icon
-const legacyLeadingIconPattern = /^([^\p{L}\p{N}\s]+)\s+(.*)$/su;
-
 /**
  * Get the icon and description of an object type. Only logbook entry types have an icon, stored
- * in the type metadata. For types saved by older iLog versions the icon is still split off the
- * start of the description; saving the type moves it to the metadata.
+ * in the type metadata.
  * @param type - The openBIS sample type.
  */
 function getIconAndDescription(type: openbis.SampleType): { icon?: string; description: string } {
@@ -571,11 +566,7 @@ function getIconAndDescription(type: openbis.SampleType): { icon?: string; descr
     return { description };
   }
   const icon = type.getMetaData()?.[iconMetadataKey];
-  if (icon) {
-    return { icon, description };
-  }
-  const match = description.match(legacyLeadingIconPattern);
-  return match ? { icon: match[1], description: match[2] } : { description };
+  return icon ? { icon, description } : { description };
 }
 
 /**
