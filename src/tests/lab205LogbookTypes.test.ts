@@ -20,7 +20,7 @@ const type = (code: string, metaData: Record<string, string>, properties: string
 const sample = (typeCode: string) => ({ getType: () => ({ getCode: () => typeCode }) }) as unknown as openbis.Sample;
 
 const types = [
-  type("BAKEOUT", { collectionType: "LOGBOOK_COLLECTION" }, ["NAME", "ILOG_LOGBOOK"]),
+  type("BAKEOUT", { category: "LOGBOOK_ENTRY" }, ["NAME", "ILOG_LOGBOOK"]),
   type("NOTE", { category: "LOGBOOK_ENTRY" }, ["NAME"]),
   type("REPAIR", { color: "#ff0000" }, ["NAME", "ILOG_LOGBOOK"]),
   type("ODD", { category: "INSTRUMENT" }, ["ILOG_LOGBOOK"]),
@@ -36,10 +36,10 @@ describe("planLab205LogbookTypes", () => {
     expect(plan.collection).toBeNull();
   });
 
-  test("shows an unknown legacy category as conflicting, not missing", () => {
-    const plan = planLab205LogbookTypes([type("X", { collectionType: "OTHER" }, ["ILOG_LOGBOOK"])], null);
-    expect(plan.missing).toEqual([]);
-    expect(plan.conflicting).toEqual([{ code: "X", category: "collectionType = OTHER" }]);
+  test("treats a type with only the old collectionType key as having no category", () => {
+    const plan = planLab205LogbookTypes([type("X", { collectionType: "LOGBOOK_COLLECTION" }, ["ILOG_LOGBOOK"])], null);
+    expect(plan.missing).toEqual(["X"]);
+    expect(plan.conflicting).toEqual([]);
   });
 
   test("counts the collection's objects that the logbook won't show, even after the fix", () => {

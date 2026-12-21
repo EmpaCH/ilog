@@ -2,15 +2,15 @@
 
 Lab 205 is the only lab running the old iLog version, which only worked with Lab 205's fixed setup in openBIS. This document describes how Lab 205 moves to the version from the `refactor/instance-agnostic` branch, what the new version still keeps for Lab 205's old data, and how that is removed afterwards. What the branch changes in general is described in [instance-agnostic.md](instance-agnostic.md).
 
-Lab 205's data stays where it is: nothing is moved or deleted. The existing Instrument, Component and Logbook entry types are recognised automatically through their old `collectionType` key, as long as they have it (see the checks below). The migration is mainly about telling iLog where things are, and fixing a few old values with the buttons in Settings → Maintenance.
+Lab 205's data stays where it is: nothing is moved or deleted. The existing Instrument, Component and Logbook entry types were recognised through their old `collectionType` key during the migration, until each type got the new `category` key and that fallback was removed (see section 4). The migration is mainly about telling iLog where things are, and fixing a few old values with the buttons in Settings → Maintenance.
 
 ## 1. What the new version does with Lab 205's old setup
 
 | Old setup | What the new version does | Removed when |
 |---|---|---|
 | Fixed space and collections: `/LAB205_EQUIPMENT/ILOG/INSTRUMENT_COLLECTION`, `COMPONENT_COLLECTION`, `LOGBOOK_COLLECTION` | Nothing is fixed any more. Each type gets a **default collection** (set by the admin, see [Right after deployment](#right-after-deployment-an-admin-in-ilog)); users can pick another one. Existing entries in `LOGBOOK_COLLECTION` stay there and are listed because of their type. | Nothing to remove. |
-| Type category in the metadata `collectionType = INSTRUMENT_COLLECTION` etc. | Still read. Replaced by `category = …` when the type is saved in the Types page or set as Instrument or Component in Settings. | When every Lab 205 type has `category` ([section 4](#4-removing-the-lab-205-leftovers)). |
-| Logbook entry types recognised by the `ILOG_LOGBOOK` property | **Not used any more.** Logbook entry types are recognised only by their metadata (`category`, or `collectionType` until that fallback is removed). There is deliberately no fallback to `ILOG_LOGBOOK`, so that iLog doesn't depend on anything specific to Lab 205: a type without the metadata has to get it before the switch, with Settings → Maintenance → Logbook entry types (Lab 205) (check 2 below). | The button, once it lists no type without a category. |
+| Type category in the metadata `collectionType = INSTRUMENT_COLLECTION` etc. | No longer read: only `category = …` counts. Saving a type in the Types page or setting it in Settings writes `category`; an old `collectionType` key left on a type is ignored. | Removed from the code. |
+| Logbook entry types recognised by the `ILOG_LOGBOOK` property | **Not used any more.** Logbook entry types are recognised only by their metadata (`category`). There is deliberately no fallback to `ILOG_LOGBOOK`, so that iLog doesn't depend on anything specific to Lab 205: a type without the metadata has to get it before the switch, with Settings → Maintenance → Logbook entry types (Lab 205) (check 2 below). | The button, once it lists no type without a category. |
 | The `ILOG` and `ILOG_LOGBOOK` properties assigned to the types | Not used. They are to be unassigned in openBIS; until then, the forms and the object history show them like any other property (see [section 4](#4-removing-the-lab-205-leftovers)). | Removed from the code; unassign them in openBIS. |
 | The `ILOG_BASE_TYPES` vocabulary and the metadata `baseType = ILOG` on types | No longer created. `baseType = ILOG` points to a type that doesn't exist; such a type counts as having no ancestor and works normally (see [step 3](#right-after-deployment-an-admin-in-ilog) below). | Can be cleaned up in openBIS ([section 4](#4-removing-the-lab-205-leftovers)). |
 | Logbook entry type icon at the start of the description (e.g. `🔥 Bakeout`) | No longer read: the icon comes only from the `icon` metadata, and an emoji at the start of the description stays part of it. A type saved once in the Types page before this was removed has its icon in the metadata already. | Removed from the code. |
@@ -34,7 +34,7 @@ Lab 205's data stays where it is: nothing is moved or deleted. The existing Inst
 1. **Note the current numbers** in the old iLog version (or in openBIS):
    - logbook entries in `/LAB205_EQUIPMENT/ILOG/LOGBOOK_COLLECTION`;
    - instruments and components in their collections.
-2. **Check the logbook entry types.** The old version recognised logbook entry types by the `ILOG_LOGBOOK` property; the new version only by the type metadata. Every type with the `ILOG_LOGBOOK` property must have the metadata `category = LOGBOOK_ENTRY` (or `collectionType = LOGBOOK_COLLECTION`). A type without it is not a logbook entry type for the new version, and its entries disappear from the logbook (nothing is deleted: adding the metadata later brings them back). Also check that `LOGBOOK_COLLECTION` only holds objects of such types.
+2. **Check the logbook entry types.** The old version recognised logbook entry types by the `ILOG_LOGBOOK` property; the new version only by the type metadata. Every type with the `ILOG_LOGBOOK` property must have the metadata `category = LOGBOOK_ENTRY`. A type without it is not a logbook entry type for the new version, and its entries disappear from the logbook (nothing is deleted: adding the metadata later brings them back). Also check that `LOGBOOK_COLLECTION` only holds objects of such types.
 
    **Settings → Maintenance → Logbook entry types (Lab 205)** does both checks. Before the switch, the old version is still on ilog.empa.ch, so use the new version on ilog-dev (deployed with the **deploy_dev** button, see step 5): log in there as an admin, choosing **Lab 205** in the instance dropdown. Press **Check logbook entry types**. It only reads, and lists:
    - how many types have `ILOG_LOGBOOK`, and how many of them already are logbook entry types;
@@ -120,13 +120,15 @@ Each removal takes away something Lab 205's data may still rely on. Check on Lab
 
    After the Maintenance section is removed, none of this can be checked in iLog any more.
 2. **Every Lab 205 type has `category`**, for the `collectionType` fallback. In the openBIS admin UI (Types → Object Types), open each instrument, component and logbook entry type and look at its metadata: it must have `category`, not only `collectionType`. iLog can't show this: "Imported as" in Settings → Import Object Types looks the same for both. Save a type that only has `collectionType` once in iLog's Types page, or set it again in Settings → Import Object Types (logbook entry types only in the Types page).
+
+   **Done on Lab 205:** in December 2026, every type was checked in the openBIS admin UI and has the `category` metadata.
 3. **Every logbook entry type has its icon in the metadata**, for the icon fallback: in the openBIS admin UI, the type has the metadata `icon`, or its description doesn't start with an emoji. Otherwise save the type once in iLog's Types page.
 4. **No object relies on the `IMAGES` dataset type**, for the `IMAGES` handling: in openBIS, search for datasets of type `IMAGES`. If there are any, decide with the lab whether their images may stop showing in iLog (they stay in openBIS), or keep this handling.
 5. **The lab agrees to unassigning `ILOG` and `ILOG_LOGBOOK`**, which deletes their values on existing objects.
 
 ### What to remove
 
-- **Settings → Maintenance**, with all three buttons: Component locations, Types in the ELN and Logbook entry types (Lab 205). Remove it before the `collectionType` fallback (below), since the logbook button uses `legacyCategoryMetadataKey`. This is also the only code where `ILOG_LOGBOOK` and `LOGBOOK_COLLECTION` are hardcoded. Checklist:
+- **Settings → Maintenance**, with all three buttons: Component locations, Types in the ELN and Logbook entry types (Lab 205). This is also the only code where `ILOG_LOGBOOK` and `LOGBOOK_COLLECTION` are hardcoded. Checklist:
   - delete the folder [`src/apis/maintenance/`](../src/apis/maintenance/) (`maintenanceAPI.ts`, `useMaintenance.ts`, `lab205LogbookTypes.ts`, `useLab205LogbookTypes.ts`);
   - delete [`Maintenance.tsx`](../src/components/auth/Maintenance.tsx) and [`Lab205LogbookTypes.tsx`](../src/components/auth/Lab205LogbookTypes.tsx);
   - delete the tests [`maintenance.test.ts`](../src/tests/maintenance.test.ts) and [`lab205LogbookTypes.test.ts`](../src/tests/lab205LogbookTypes.test.ts) (17 tests);
@@ -145,7 +147,7 @@ Each removal takes away something Lab 205's data may still rely on. Check on Lab
   2. after deploying, open an object, a logbook entry and an object history in iLog: neither property is shown.
 
   Afterwards, the `ILOG` and `ILOG_LOGBOOK` property types and the `ILOG_BASE_TYPES` vocabulary can be deleted in openBIS if nothing else uses them, and the metadata `baseType = ILOG` removed from the types that have it.
-- **The `collectionType` fallback** (`legacyCategoryMetadataKey` and `legacyCategories` in [`category.ts`](../src/apis/shared/category.ts)), after the Maintenance section and once every Lab 205 type has `category` (check 2 above).
+- **The `collectionType` fallback** (`legacyCategoryMetadataKey` and `legacyCategories` in [`category.ts`](../src/apis/shared/category.ts)): **removed**, together with the code that deleted the old key when a type was saved. The Logbook entry types (Lab 205) button was changed with it: a type with only `collectionType` now counts as having no category, and the button gives it `category = LOGBOOK_ENTRY`. A Lab 205 type that still had only `collectionType` is no longer an iLog type: it disappears from iLog's lists, and its objects from the object list and the logbook. Nothing is deleted. To bring it back, add the metadata `category` (`INSTRUMENT`, `COMPONENT` or `LOGBOOK_ENTRY`) to the type in the openBIS admin UI, or set it again as Instrument or Component in Settings → Import Object Types.
 - **Reading the logbook type icon from the start of the description** (`legacyLeadingIconPattern` in `commonType.ts`): **removed**. A logbook entry type whose description still starts with an emoji now shows no icon, and the emoji appears in its description. To fix one, edit the type in the Types page: choose the icon, remove the emoji from the description, and save.
 - **The `IMAGES` dataset type handling** in image display ([`ImageDatasetEditor.tsx`](../src/components/widgets/ImageDatasetEditor.tsx)), once no object relies on it (check 4 above).
 

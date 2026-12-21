@@ -4,7 +4,7 @@ import {
   colorMetadataKey,
   iconMetadataKey,
 } from "../shared/environment";
-import { categoryMetadataKey, legacyCategoryMetadataKey, logbookEntryCategory } from "../shared/category";
+import { categoryMetadataKey, logbookEntryCategory } from "../shared/category";
 import {
   PropertyTypesSchema,
   ObjectTypeDefinition,
@@ -325,7 +325,6 @@ function setIlogMetadata(
       update.getMetaData().remove([key]);
     }
   }
-  update.getMetaData().remove([legacyCategoryMetadataKey]);
 }
 
 /**

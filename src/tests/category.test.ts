@@ -27,13 +27,8 @@ describe("getCategoryFromMetadata", () => {
     expect(getCategoryFromMetadata({ category: locationCategory })).toBe("");
   });
 
-  test("falls back to the legacy collectionType key", () => {
-    expect(getCategoryFromMetadata({ collectionType: "INSTRUMENT_COLLECTION" })).toBe(instrumentCategory);
-    expect(getCategoryFromMetadata({ collectionType: "COMPONENT_COLLECTION" })).toBe(componentCategory);
-    expect(getCategoryFromMetadata({ collectionType: "LOGBOOK_COLLECTION" })).toBe(logbookEntryCategory);
-  });
-
-  test("prefers the category key over the legacy key", () => {
+  test("ignores the collectionType key of older iLog versions", () => {
+    expect(getCategoryFromMetadata({ collectionType: "INSTRUMENT_COLLECTION" })).toBe("");
     expect(
       getCategoryFromMetadata({ category: componentCategory, collectionType: "INSTRUMENT_COLLECTION" })
     ).toBe(componentCategory);
@@ -43,7 +38,6 @@ describe("getCategoryFromMetadata", () => {
     expect(getCategoryFromMetadata({})).toBe("");
     expect(getCategoryFromMetadata(null)).toBe("");
     expect(getCategoryFromMetadata(undefined)).toBe("");
-    expect(getCategoryFromMetadata({ collectionType: "SOMETHING_ELSE" })).toBe("");
   });
 });
 
@@ -78,12 +72,6 @@ describe("getMissingRequiredProperties", () => {
     expect(
       getMissingRequiredProperties(fakeType({ category: instrumentCategory }, ["NAME", "LOCATION"]))
     ).toEqual([]);
-  });
-
-  test("reports a legacy instrument type without LOCATION", () => {
-    expect(getMissingRequiredProperties(fakeType({ collectionType: "INSTRUMENT_COLLECTION" }))).toEqual([
-      "LOCATION",
-    ]);
   });
 
   test("requires nothing for other categories and non-iLog types", () => {

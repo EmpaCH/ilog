@@ -21,7 +21,6 @@ import {
   defaultAncestorMetadataKey,
   getTypeCategory,
   instrumentCategory,
-  legacyCategoryMetadataKey,
 } from "../shared/category";
 import { ensureLocationAssigned } from "./locationTypes";
 
@@ -322,7 +321,6 @@ export async function removeObjectTypeFromIlog(
 
   const existingMetadata: Record<string, string> = { ...(sampleType.getMetaData() ?? {}) };
   delete existingMetadata[categoryMetadataKey];
-  delete existingMetadata[legacyCategoryMetadataKey];
   delete existingMetadata[defaultAncestorMetadataKey];
 
   const update = new openbis.SampleTypeUpdate();
@@ -387,7 +385,6 @@ export async function setObjectTypeCategory(
   if (!sampleType) return;
 
   const existingMetadata: Record<string, string> = { ...(sampleType.getMetaData() ?? {}) };
-  delete existingMetadata[legacyCategoryMetadataKey];
   // A default ancestor of another category is not the default of its new category
   if (getTypeCategory(sampleType) !== category) {
     delete existingMetadata[defaultAncestorMetadataKey];

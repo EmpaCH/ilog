@@ -3,7 +3,6 @@ import { getAllObjectTypes } from "../type/typeAPI";
 import {
   categoryMetadataKey,
   getTypeCategory,
-  legacyCategoryMetadataKey,
   logbookEntryCategory,
 } from "../shared/category";
 
@@ -41,9 +40,7 @@ const hasLegacyLogbookProperty = (type: openbis.SampleType): boolean =>
 // The category as stored, to show for a type that has another one
 const storedCategory = (type: openbis.SampleType): string => {
   const metadata = type.getMetaData() ?? {};
-  if (metadata[categoryMetadataKey]) return metadata[categoryMetadataKey];
-  if (metadata[legacyCategoryMetadataKey]) return `${legacyCategoryMetadataKey} = ${metadata[legacyCategoryMetadataKey]}`;
-  return "";
+  return metadata[categoryMetadataKey] ?? "";
 };
 
 /**

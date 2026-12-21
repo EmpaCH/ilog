@@ -2,9 +2,6 @@ import openbis from "@openbis/openbis.esm";
 
 // Object type metadata key holding the iLog category of the type
 export const categoryMetadataKey = "category";
-// Older iLog versions stored the category as collectionType = "<CATEGORY>_COLLECTION".
-// It is still read as a fallback and replaced by the new key when a type is saved.
-export const legacyCategoryMetadataKey = "collectionType";
 
 export const instrumentCategory = "INSTRUMENT";
 export const componentCategory = "COMPONENT";
@@ -41,12 +38,6 @@ export const categoryLabels: Record<string, string> = {
   [locationCategory]: "Location",
 };
 
-const legacyCategories: Record<string, string> = {
-  INSTRUMENT_COLLECTION: instrumentCategory,
-  COMPONENT_COLLECTION: componentCategory,
-  LOGBOOK_COLLECTION: logbookEntryCategory,
-};
-
 /**
  * Get the iLog category from object type metadata.
  * @param metadata - The object type metadata.
@@ -58,10 +49,7 @@ export function getCategoryFromMetadata(metadata: Record<string, string> | null 
   if (category === locationCategory) {
     return "";
   }
-  if (category) {
-    return category;
-  }
-  return legacyCategories[metadata?.[legacyCategoryMetadataKey] ?? ""] ?? "";
+  return category ?? "";
 }
 
 /**
