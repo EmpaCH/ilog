@@ -18,13 +18,14 @@ Lab 205's data stays where it is: nothing is moved or deleted. The existing Inst
 | Images in the `IMAGES` dataset type | Still shown, next to the new `ELN_PREVIEW` dataset type. | When no object relies on `IMAGES` any more. |
 | `ROOM` hardcoded as the only location type | Location types are chosen in Settings → Import Object Types. | Nothing to remove; `ROOM` has to be marked as Location once. |
 | New types got the type whose code equals the category (`INSTRUMENT`, `COMPONENT`) as ancestor | Rule removed. Settings → Default Ancestors chooses it explicitly. | Nothing to remove. |
-| Types set as Instrument or Component in Settings weren't registered in the ELN menus | Settings → Maintenance → Types in the ELN registers all iLog types that lack an ELN entry. | Nothing to remove. |
+| Types created by the old version may not be registered in the ELN menus | Settings → Maintenance → Types in the ELN registers, once, all iLog types that lack an ELN entry. | The button, with the rest of Settings → Maintenance, once its check lists nothing. |
 
 ## 2. Decisions
 
 - **No `ILOG_LOGBOOK` fallback.** Recognising logbook entry types by the `ILOG_LOGBOOK` property would have saved check 2 below, but it would keep Lab 205's old marker in the code for good. iLog has to stay instance-agnostic, so the data is fixed instead, with a Maintenance button. `ILOG_LOGBOOK` is hardcoded only in that button's code ([`lab205LogbookTypes.ts`](../src/apis/maintenance/lab205LogbookTypes.ts)), so that deleting the button leaves nothing behind.
 - **Old `LOCATION` codes are fixed in the data, not worked around in the code.** Instead of teaching attach, detach, the component picker and the delete check to accept codes, an admin rewrites the values once with Settings → Maintenance → Component locations. Only the read-only lookup on the component's page stays until then.
-- **ELN registration of imported types is an admin action.** Settings → Maintenance → Types in the ELN registers the iLog types that lack an ELN entry. Setting a type as Instrument or Component doesn't register it automatically, and removing a type from iLog doesn't unregister it (see [Open items](#5-open-items)).
+- **iLog registers in the ELN only the types it creates or saves.** A type created or saved in iLog's Types page is registered in the ELN settings by iLog. A type created in the openBIS UI and only set as Instrument or Component in Settings → Import Object Types is not: whether the ELN shows it is decided in openBIS, where the type was made. Removing a type from iLog doesn't unregister it either. Lab 205's types were created by the old iLog, so they are registered once with Settings → Maintenance → Types in the ELN, which is removed afterwards. Registering imported types automatically was considered and rejected.
+- **Settings → Maintenance exists only for the migration.** All three buttons are removed after it, including Types in the ELN, which isn't specific to Lab 205's data but is only needed once (see [section 4](#4-removing-the-lab-205-leftovers)).
 
 ## 3. Migration steps
 
@@ -63,8 +64,8 @@ Lab 205's data stays where it is: nothing is moved or deleted. The existing Inst
    - Mark `ROOM` (and any other place types) as **Location**. Before, `ROOM` was hardcoded. Without this step, the location picker is empty. This writes the list of Location types into the metadata of Lab 205's existing `LOCATION` property type; the property and its values on existing components are not changed.
    - Instrument types now also have `LOCATION`. Instrument types created by the old version don't have it, unless someone added it. The warning in Settings → Import Object Types lists the instrument and component types without it, and a type disappears from the list once it has `LOCATION`. To add it, remove each listed type in Settings → Import Object Types and set it again as Instrument or Component (this only changes the type's metadata, not its objects; a default ancestor has to be chosen again), or add the `LOCATION` property to the type in the Types page. Check first that the lab doesn't already record instrument locations in another property, to avoid a duplicate.
    - **Settings → Default Ancestors:** if Lab 205 has `INSTRUMENT` and `COMPONENT` base types, choose them as the default ancestors of Instrument and Component. Before, the type creator picked a type whose code equals the category automatically; without this step, new types start without an ancestor.
-   - **Settings → Maintenance → Component locations:** this button has only been tested with a fake openBIS (see [Verification](#6-verification-of-code-changes)), so compare a few of the listed components with openBIS first. Then press **Fix** to write the instrument's permId into the listed components. Components it can't resolve (no instrument with that code, or several in other spaces) are only listed: fix them by hand, in iLog by removing the component from the instrument, saving, adding it again and saving, or by setting the permId in openBIS.
-   - **Settings → Maintenance → Types in the ELN:** after the check, press **Register** to add the listed iLog types to the ELN menus. Saving a type in the Types page (step 3) also registers it, so this mainly matters for types you don't save there. Existing ELN entries are not changed.
+   - **Settings → Maintenance → Component locations:** on Lab 205, the check found nothing to fix (see [Verification](#6-verification-of-code-changes)). If it lists components, compare a few of them with openBIS first, then press **Fix** to write the instrument's permId into the listed components. Components it can't resolve (no instrument with that code, or several in other spaces) are only listed: fix them by hand, in iLog by removing the component from the instrument, saving, adding it again and saving, or by setting the permId in openBIS.
+   - **Settings → Maintenance → Types in the ELN:** after the check, press **Register** to add the listed iLog types to the ELN menus. Saving a type in the Types page (step 3) also registers it, so this mainly matters for types you don't save there. Existing ELN entries are not changed. Do this before the Maintenance section is removed: afterwards, a type that isn't registered has to be added in the ELN settings by hand.
 3. **Types:** for each type, set the **default collection**:
    - instrument types: `/LAB205_EQUIPMENT/ILOG/INSTRUMENT_COLLECTION`;
    - component types: `/LAB205_EQUIPMENT/ILOG/COMPONENT_COLLECTION`;
@@ -104,11 +105,42 @@ The legacy `ILOG` / `ILOG_LOGBOOK` properties, the `collectionType` fallback and
 
 ## 4. Removing the Lab 205 leftovers
 
-Only after the migration, once Lab 205 runs stably on the new version. Each item is its own small commit or branch.
+Only after the migration, once Lab 205 runs stably on the new version. Each item is its own small commit or branch, started from an up-to-date `master`.
 
 All code that exists only for the migration is marked with the comment `Lab 205 migration only`. Code spanning several lines inside a file that otherwise stays is enclosed between `---- Lab 205 migration only: …` and `---- End of Lab 205 migration only: …` markers. Delete everything from the start marker to the end marker, including both markers. When everything below is removed, `grep -rn "Lab 205 migration only" src` should find nothing. After each removal, run `npx vitest run` and `npm run build`. The build also reports imports that are no longer used.
 
-- **The `ILOG` / `ILOG_LOGBOOK` properties.** iLog doesn't use them any more. Apart from the Maintenance button for check 2 (see below), the only code left is `legacyIlogPropertyCodes = ["ILOG", "ILOG_LOGBOOK"]` in [`environment.ts`](../src/apis/shared/environment.ts). It decides nothing: because the properties are still assigned to Lab 205's types, openBIS returns them with every object, and the list only hides them, so they don't show up as fields or as changes. Its uses:
+### Before removing anything
+
+Each removal takes away something Lab 205's data may still rely on. Check on Lab 205, as an admin:
+
+1. **Settings → Maintenance, all three checks**, pressed once more:
+   - **Logbook entry types (Lab 205)** lists no type without a category. Types listed with another category have been decided by hand;
+   - **Component locations** lists nothing, neither to fix nor to fix by hand;
+   - **Types in the ELN** lists nothing, or the types it lists are deliberately left out of the ELN menus.
+
+   After the Maintenance section is removed, none of this can be checked in iLog any more.
+2. **Every Lab 205 type has `category`**, for the `collectionType` fallback. In the openBIS admin UI (Types → Object Types), open each instrument, component and logbook entry type and look at its metadata: it must have `category`, not only `collectionType`. iLog can't show this: "Imported as" in Settings → Import Object Types looks the same for both. Save a type that only has `collectionType` once in iLog's Types page, or set it again in Settings → Import Object Types (logbook entry types only in the Types page).
+3. **Every logbook entry type has its icon in the metadata**, for the icon fallback: in the openBIS admin UI, the type has the metadata `icon`, or its description doesn't start with an emoji. Otherwise save the type once in iLog's Types page.
+4. **No object relies on the `IMAGES` dataset type**, for the `IMAGES` handling: in openBIS, search for datasets of type `IMAGES`. If there are any, decide with the lab whether their images may stop showing in iLog (they stay in openBIS), or keep this handling.
+5. **The lab agrees to unassigning `ILOG` and `ILOG_LOGBOOK`**, which deletes their values on existing objects.
+
+### What to remove
+
+- **Settings → Maintenance**, with all three buttons: Component locations, Types in the ELN and Logbook entry types (Lab 205). Remove it before the `collectionType` fallback (below), since the logbook button uses `legacyCategoryMetadataKey`. This is also the only code where `ILOG_LOGBOOK` and `LOGBOOK_COLLECTION` are hardcoded. Checklist:
+  - delete the folder [`src/apis/maintenance/`](../src/apis/maintenance/) (`maintenanceAPI.ts`, `useMaintenance.ts`, `lab205LogbookTypes.ts`, `useLab205LogbookTypes.ts`);
+  - delete [`Maintenance.tsx`](../src/components/auth/Maintenance.tsx) and [`Lab205LogbookTypes.tsx`](../src/components/auth/Lab205LogbookTypes.tsx);
+  - delete the tests [`maintenance.test.ts`](../src/tests/maintenance.test.ts) and [`lab205LogbookTypes.test.ts`](../src/tests/lab205LogbookTypes.test.ts) (17 tests);
+  - in [`settings.tsx`](../src/routes/_auth/settings.tsx), `<Maintenance />` and its import;
+  - keep [`elnSettings.ts`](../src/apis/eln/elnSettings.ts): Types in the ELN only borrows from it, and the Types page uses it to register types;
+  - the read-only lookup of a component's instrument by code, which only matters for the values Component locations fixes:
+    - in [`SpecificPropertyEditor.tsx`](../src/components/object/SpecificPropertyEditor.tsx), the marked fallback: `permIdPattern`, `looksLikePermId`, `linkedByCodeQuery` and the `useGetObjectsByCode` import. `linkedData` and `linkedIsLoading` then come from `linkedByPermIdQuery` only;
+    - `useGetObjectsByCode` and `GET_OBJECTS_BY_CODE_QUERY_PREFIX` in [`useGetObject.ts`](../src/apis/object/useGetObject.ts), and `getObjectsByCode` from its import;
+    - `getObjectsByCode` in [`objectAPI.ts`](../src/apis/object/objectAPI.ts);
+  - not part of this: the `permIdPattern` checks in `useUpdateObjectWithComponentLocations.ts`. They tell object-property values apart when attaching components, and stay;
+  - docs:
+    - in [instance-agnostic.md](instance-agnostic.md): the "Maintenance" bullet and its three sub-bullets under Admin features; the sentence about old codes in the Locations row of "Where things are stored"; the mention of Types in the ELN in "ELN integration"; "the Settings → Maintenance actions" and the number of unit tests (17 fewer) under Build, CI and tests;
+    - in this document: note in sections 1, 2 and 3 that the Maintenance section was removed.
+- **The `ILOG` / `ILOG_LOGBOOK` properties.** iLog doesn't use them any more. Once the Maintenance section is removed, the only code left is `legacyIlogPropertyCodes = ["ILOG", "ILOG_LOGBOOK"]` in [`environment.ts`](../src/apis/shared/environment.ts). It decides nothing: because the properties are still assigned to Lab 205's types, openBIS returns them with every object, and the list only hides them, so they don't show up as fields or as changes. Its uses:
   - the object form: `hiddenPropertyCodes` in [`ObjectCreator.tsx`](../src/components/object/ObjectCreator.tsx);
   - the logbook entry form: the properties not shown in [`LogbookEntryCreator.tsx`](../src/components/logbook/LogbookEntryCreator.tsx);
   - the object history: changes not listed in [`ObjectHistory.tsx`](../src/components/object/ObjectHistory.tsx).
@@ -119,59 +151,18 @@ All code that exists only for the migration is marked with the comment `Lab 205 
   3. in this document, drop the advice to leave them assigned.
 
   Afterwards, the `ILOG` and `ILOG_LOGBOOK` property types and the `ILOG_BASE_TYPES` vocabulary can be deleted in openBIS if nothing else uses them, and the metadata `baseType = ILOG` removed from the types that have it.
-- **Settings → Maintenance → Logbook entry types (Lab 205)**, once its check lists no type without a category. It is the only code where `ILOG_LOGBOOK` and `LOGBOOK_COLLECTION` are hardcoded for the check. Remove it before the `collectionType` fallback (below), since it uses `legacyCategoryMetadataKey`. Checklist:
-  - delete the files [`lab205LogbookTypes.ts`](../src/apis/maintenance/lab205LogbookTypes.ts), [`useLab205LogbookTypes.ts`](../src/apis/maintenance/useLab205LogbookTypes.ts), [`Lab205LogbookTypes.tsx`](../src/components/auth/Lab205LogbookTypes.tsx) and [`lab205LogbookTypes.test.ts`](../src/tests/lab205LogbookTypes.test.ts);
-  - in [`Maintenance.tsx`](../src/components/auth/Maintenance.tsx):
-    - the `import { Lab205LogbookTypes } …` line;
-    - `<Lab205LogbookTypes />` and the `Lab 205 migration only` comment above it;
-    - its mention in the comment above the imports;
-  - docs:
-    - in [instance-agnostic.md](instance-agnostic.md), the "Logbook entry types (Lab 205)" bullet under Admin features → Maintenance;
-    - in instance-agnostic.md, the number of unit tests under Build, CI and tests (6 fewer);
-    - in this document, note in check 2 and in sections 1 and 2 that the button was removed.
-- **The `collectionType` fallback** (`legacyCategoryMetadataKey` and `legacyCategories` in [`category.ts`](../src/apis/shared/category.ts)). First save each Lab 205 type once in the new version, or set it again in Settings, so they all have `category`.
-- **Reading the logbook type icon from the start of the description**, once every logbook entry type has been saved, so the icon is only in the metadata.
-- **The `IMAGES` dataset type handling** in image display ([`ImageDatasetEditor.tsx`](../src/components/widgets/ImageDatasetEditor.tsx)), once no object relies on it.
-- **Settings → Maintenance → Component locations, and looking up a component's instrument by code**, once its check lists nothing, neither to fix nor to fix by hand. Its code shares files with **Types in the ELN**, which is not Lab 205-specific and stays, so it is removed between markers instead of by deleting files. Checklist:
-  - [`maintenanceAPI.ts`](../src/apis/maintenance/maintenanceAPI.ts):
-    - the block between the component locations markers (`permIdPattern`, `ComponentLocationFix`, `UnresolvedComponentLocation`, `ComponentLocationPlan`, `spaceCode`, `planComponentLocationFixes`, `checkComponentLocations`, `applyComponentLocationFixes`);
-    - the two imports marked above it: `LOCATION_PROPERTY_CODE`, and `componentCategory`, `getSampleCategory`, `getTypeCategory`, `instrumentCategory`;
-  - [`useMaintenance.ts`](../src/apis/maintenance/useMaintenance.ts):
-    - the block between the markers (`useCheckComponentLocations`, `useApplyComponentLocationFixes`);
-    - from the imports: `ComponentLocationFix`, `applyComponentLocationFixes`, `checkComponentLocations` and `useQueryClient`;
-  - [`Maintenance.tsx`](../src/components/auth/Maintenance.tsx):
-    - the block between the markers (the `ComponentLocations` component);
-    - `<ComponentLocations />` and the comment above it;
-    - `useApplyComponentLocationFixes` and `useCheckComponentLocations` from the imports, and their mention in the comment above them;
-  - [`maintenance.test.ts`](../src/tests/maintenance.test.ts):
-    - the block between the markers (the `sample` helper and the `planComponentLocationFixes` and `applyComponentLocationFixes` tests);
-    - those two names from the imports;
-  - the read-only lookup by code:
-    - in [`SpecificPropertyEditor.tsx`](../src/components/object/SpecificPropertyEditor.tsx), the marked fallback: `permIdPattern`, `looksLikePermId`, `linkedByCodeQuery` and the `useGetObjectsByCode` import. `linkedData` and `linkedIsLoading` then come from `linkedByPermIdQuery` only;
-    - `useGetObjectsByCode` and `GET_OBJECTS_BY_CODE_QUERY_PREFIX` in [`useGetObject.ts`](../src/apis/object/useGetObject.ts), and `getObjectsByCode` from its import;
-    - `getObjectsByCode` in [`objectAPI.ts`](../src/apis/object/objectAPI.ts);
-  - not part of this: the `permIdPattern` checks in `useUpdateObjectWithComponentLocations.ts`. They tell object-property values apart and stay;
-  - docs:
-    - in [instance-agnostic.md](instance-agnostic.md), the "Component locations" bullet under Admin features → Maintenance;
-    - in instance-agnostic.md, the sentence about old codes in the Locations row of "Where things are stored";
-    - in instance-agnostic.md, the number of unit tests (7 fewer);
-    - in this document, note in sections 1 and 3 that the button was removed.
+- **The `collectionType` fallback** (`legacyCategoryMetadataKey` and `legacyCategories` in [`category.ts`](../src/apis/shared/category.ts)), after the Maintenance section and once every Lab 205 type has `category` (check 2 above).
+- **Reading the logbook type icon from the start of the description**, once every logbook entry type has its icon in the metadata (check 3 above).
+- **The `IMAGES` dataset type handling** in image display ([`ImageDatasetEditor.tsx`](../src/components/widgets/ImageDatasetEditor.tsx)), once no object relies on it (check 4 above).
 
-## 5. Open items
-
-- **Automatic ELN registration of imported types (optional).** If types set as Instrument or Component in Settings should be registered without pressing the Maintenance button, the design is decided:
-  - in [`typeAPI.ts`](../src/apis/type/typeAPI.ts) `setObjectTypeCategory`: after writing the category (and `ensureLocationAssigned`), call `enableObjectTypeInEln(api, permId)`. An existing ELN entry is kept and not overwritten. If the ELN settings can't be updated, the category stays set and the existing error explains that the type couldn't be enabled in the ELN;
-  - `registerObjectTypeInElnSettings` returns whether it added an entry; if it did, `setObjectTypeCategory` writes the type metadata `elnRegisteredByIlog = true`;
-  - `removeObjectTypeFromIlog` calls `unregisterObjectTypeInElnSettings` only when that marker is set, catching errors with a warning like `deleteObjectType` does, and removes the marker. An entry the lab configured before the import is never removed. `deleteObjectType` keeps removing the entry as before;
-  - tests: extend a fake-openBIS test (as in `src/tests/locationTypes.test.ts`) to check that setting a category registers the type, that an existing entry is kept, and that removing the type unregisters it only when iLog added it.
-- **Rollback after the Maintenance fixes.** It isn't verified whether the old iLog version shows components whose `LOCATION` was rewritten from a code to a permId. If a rollback must stay possible for a while, check this on Dev 205 with the old image before pressing **Fix** on Lab 205.
-
-## 6. Verification of code changes
+## 5. Verification of code changes
 
 For every code change above: `npx vitest run`, `npm run build`, then a manual check on ilog-dev against Dev 205.
 
-**Component locations has not been tested against openBIS.** In December 2026, Dev 205 was out of order, so the Maintenance buttons were tested on an almost empty test instance, with Lab 205's setup created there by hand. Types in the ELN and Logbook entry types were tested that way and worked as expected. Component locations could not be tested: the test instance's `LOCATION` is an Object property, and an instrument code entered there could not be stored as text, so no component with an old code value could be created. On the test instance, the check only showed that there is nothing to fix. Finding and rewriting code values is covered only by the unit tests in [`maintenance.test.ts`](../src/tests/maintenance.test.ts), which use a fake openBIS. So, on Lab 205 (or on Dev 205, if it works again before the switch):
-- before pressing **Fix**, compare a few of the listed components with openBIS: their `LOCATION` should hold the instrument's code, and the permId shown should be that instrument's;
-- after the fix, open a few of the fixed instruments in iLog and check that they list their components again.
+**Component locations had nothing to fix on Lab 205.** In December 2026, Dev 205 was out of order, so the Maintenance buttons were first tested on an almost empty test instance, with Lab 205's setup created there by hand. Types in the ELN and Logbook entry types were tested that way and worked as expected. Component locations could not be tested there: the test instance's `LOCATION` is an Object property, and an instrument code entered there could not be stored as text, so no component with an old code value could be created. Finding and rewriting code values is covered only by the unit tests in [`maintenance.test.ts`](../src/tests/maintenance.test.ts), which use a fake openBIS.
 
-How Lab 205's components could keep a code in an Object property is not known: older openBIS versions may have stored the value as given, or `LOCATION` may have had another data type at the time. The data type is checked in [Before the switch](#before-the-switch), step 3.
+The migration then went directly to Lab 205. There, the check reported that all component locations hold a permId. This was double-checked by hand:
+- the component types are recognised as Component in Settings → Import Object Types, and the number of components in the object list matches the number noted before the switch, so the check saw all components;
+- the Location column of the object list shows no bare codes, instruments list their components, and `LOCATION` of the components checked in openBIS links to an object.
+
+Lab 205's `LOCATION` is an Object property, which keeps object references, not text; this is probably why no code values are left. The Fix button has therefore never run against openBIS. Since its check finds nothing, the button can be removed (see [section 4](#4-removing-the-lab-205-leftovers)).

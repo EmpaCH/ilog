@@ -35,7 +35,7 @@ iLog is a web app for keeping track of a lab's instruments, their components and
 1. **Log in** to iLog with a Personal Access Token and choose the lab's instance.
 2. **Types:** define what the lab wants to track, in one of two ways:
    - **Create types in iLog's Types page:** Instrument and Component types (which automatically get `LOCATION`) and Logbook entry types (with a color and optional icon). Give each type a **default collection**.
-   - **Use existing openBIS types:** mark them in **Settings → Import Object Types** as Instrument or Component. iLog adds the `LOCATION` property to them if they don't have it. If the lab already records locations with another property, the type then has both (see [Admin features](instance-agnostic.md#admin-features-settings-page)). To show them in the ELN menus, use **Settings → Maintenance → Types in the ELN**. Logbook entry types can only be created in iLog's Types page.
+   - **Use existing openBIS types:** mark them in **Settings → Import Object Types** as Instrument or Component. iLog adds the `LOCATION` property to them if they don't have it. If the lab already records locations with another property, the type then has both (see [Admin features](instance-agnostic.md#admin-features-settings-page)). iLog doesn't add such types to the ELN menus: do that in the ELN settings, or save the type once in iLog's Types page, which registers it. Logbook entry types can only be created in iLog's Types page.
 3. **Locations:** in Settings → Import Object Types, mark the types whose objects are places (e.g. rooms) as **Location**.
 4. **Default ancestors (optional):** if the lab has base types that new types should build on, choose them in **Settings → Default Ancestors**. Creating a type of that category in the Types page then starts from the base type's properties.
 5. **Access:** iLog doesn't manage access. In the openBIS admin UI, give the lab's users (preferably a user group) a role on the spaces or projects holding the collections: **User** to create and edit, **Observer** for read-only.
@@ -103,7 +103,6 @@ iLog is a web app for keeping track of a lab's instruments, their components and
 <!-- TODO -->
 - Import Object Types: setting types as Instrument, Component or Location, removing them from iLog, warnings and errors
 - Default Ancestors
-- Maintenance: what each check and fix does
 
 ## 8. Trashcan (admins)
 
