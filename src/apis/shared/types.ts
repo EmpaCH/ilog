@@ -40,7 +40,10 @@ export const LOCATION_PROPERTY_CODE = "LOCATION";
 // The LOCATION property of instruments and components. It points to a location object (e.g. a
 // room), or for a component to the instrument it is attached to. Which object types are locations
 // is stored in its object_subtypes metadata, edited with "Set as Location" in the Settings
-// (see apis/type/locationTypes.ts).
+// (see apis/type/locationTypes.ts). Location types deliberately have no category: iLog doesn't
+// manage them, it only needs to know which objects can be a location. The list doesn't include
+// instrument types, although a component's LOCATION can hold an instrument, so LOCATION keeps its
+// own picker. See "Why Location types are not a category" in docs/instance-agnostic.md.
 export const locationPropertyType: LocalObjectPropertyType = {
   code: LOCATION_PROPERTY_CODE,
   type: "local",
