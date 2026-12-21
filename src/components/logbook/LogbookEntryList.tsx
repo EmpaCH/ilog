@@ -3,7 +3,7 @@ import {
   useReducer,
 } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { logbookCollectionID } from "../../apis/shared/environment";
+import { Spinner } from "@heroui/react";
 import { List } from "../shared/list";
 import { MessageModal } from "../shared/messageModal";
 import {
@@ -16,8 +16,11 @@ import {
 } from "./LogbookEntryLocalActions";
 import { useGetAllLogbookEntries } from "../../apis/logbook/useGetAllLogbookEntries";
 import { useDeleteLogbookEntry } from "../../apis/logbook/useDeleteLogbookEntry";
+import { isLogbookEntry } from "../../apis/logbook/LogbookEntryAPI";
 import { useGetObjectsByPermIds } from "../../apis/object/useGetObjectsByPermIds";
 import openbis from "@openbis/openbis.esm";
+import { colorMetadataKey } from "../../apis/shared/environment";
+import { getTypeDisplayName } from "../../apis/type/commonType";
 
 export const LogbookEntryList = () => {
   const navigate = useNavigate();
@@ -40,8 +43,7 @@ export const LogbookEntryList = () => {
         for (const p of parents) {
           try {
             const perm = p.getPermId().getPermId();
-            const isLogbook = p.getProperty && p.getProperty(logbookCollectionID);
-            if (!isLogbook) {
+            if (!isLogbookEntry(p)) {
               ids.add(perm);
               break; // only need one per entry
             }
@@ -180,10 +182,10 @@ export const LogbookEntryList = () => {
         for (const p of parents) {
           try {
             const perm = p.getPermId().getPermId();
-            const isLogbookEntry = p.getExperiment().getCode() === logbookCollectionID;
-            if (isLogbookEntry && !parentEntry) {
+            const isLogbookParent = isLogbookEntry(p);
+            if (isLogbookParent && !parentEntry) {
               parentEntry = p.getProperty("NAME") || p.getCode() || "";
-            } else if (!isLogbookEntry && !compPermId) {
+            } else if (!isLogbookParent && !compPermId) {
               compPermId = perm;
             }
             if (parentEntry && compPermId) break;
@@ -197,19 +199,42 @@ export const LogbookEntryList = () => {
         permId: entry.getPermId(),
         code: entry.getCode(),
         name,
-        type: entry.getType().getDescription(),
+        type: getTypeDisplayName(entry.getType()),
         object: (componentsQuery.data && componentsQuery.data[compPermId]) ? componentsQuery.data[compPermId] : compPermId,
         parentEntry,
         validFrom: (entry.getProperty("VALID_FROM") && typeof entry.getProperty("VALID_FROM") === "string" && entry.getProperty("VALID_FROM").includes("T"))
           ? entry.getProperty("VALID_FROM").replace("T", " ").split(".")[0]
           : "",
         responsible: entry.getRegistrator().getPermId().getPermId() || "",
-        color: entry.getType().getMetaData()["color"],
+        color: entry.getType().getMetaData()[colorMetadataKey],
       }
     }
   );
 
   const rows: LogbookEntryRow[] = [...logbookRows];
+
+  if (res.isError) {
+    return (
+      <>
+        <h2>Logbook Entry List</h2>
+        <p className="text-center mt-12 text-danger">
+          The logbook entries could not be loaded: {res.error.message.split(" (Context:")[0]}
+        </p>
+      </>
+    );
+  }
+
+  // Wait for the entries instead of showing an empty table meanwhile
+  if (res.isLoading) {
+    return (
+      <>
+        <h2>Logbook Entry List</h2>
+        <div className="flex justify-center py-10">
+          <Spinner label="Loading logbook entries..." />
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

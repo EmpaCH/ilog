@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 import { AuthContext } from "../../context/auth/authContext";
 import { removeObjectTypeFromIlog } from "./typeAPI";
-import { ALL_OBJECT_TYPES_QUERY_PREFIX } from "./useGetAllObjectTypes";
+import { invalidateTypeCategoryQueries } from "./invalidateTypeCategoryQueries";
+import { updateLocationTypeCodes } from "./locationTypes";
 
 export const useRemoveObjectTypeFromIlog = () => {
   const { apiFacade } = useContext(AuthContext);
@@ -13,9 +14,11 @@ export const useRemoveObjectTypeFromIlog = () => {
       for (const code of codes) {
         await removeObjectTypeFromIlog(apiFacade, code);
       }
+      await updateLocationTypeCodes(apiFacade, { remove: codes });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [ALL_OBJECT_TYPES_QUERY_PREFIX] });
+    onSettled: () => {
+      // Also after an error: some of the types may have been changed before it happened
+      invalidateTypeCategoryQueries(queryClient);
     },
   });
 };

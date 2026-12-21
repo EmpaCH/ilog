@@ -3,6 +3,7 @@ import { ZonedDateTime } from "@internationalized/date";
 import { createEmptyLogbookEntryDefinition } from "../../apis/logbook/helpersLogbookEntryAPI";
 import { LogbookEntryDefinition } from "../../apis/logbook/commonLogbookEntry";
 import { PropertyTypesSchema } from "../../apis/type/commonType";
+import { keepPropertyValues } from "../../apis/shared/common";
 
 export type LogbookEntryActions =
   | { type: "CLEAR" }
@@ -10,7 +11,9 @@ export type LogbookEntryActions =
   | { type: "SET_TYPE"; payload: string }
   | { type: "SET_VALID_FROM"; payload: ZonedDateTime }
   | { type: "SET_PROPERTIES_SCHEMA"; payload: PropertyTypesSchema }
-  | { type: "SET_PROPERTY_VALUES"; payload: any };
+  | { type: "SET_PROPERTY_VALUES"; payload: any }
+  // Limit the property values to the properties of a newly selected type (payload: their codes)
+  | { type: "KEEP_PROPERTY_VALUES"; payload: string[] };
 
 export type LogbookEntryState = LogbookEntryDefinition;
 
@@ -35,6 +38,8 @@ export const logbookEntryReducer = produce(
             ...action.payload,
           }
         };
+      case "KEEP_PROPERTY_VALUES":
+        return { ...state, propertyValues: keepPropertyValues(state.propertyValues, action.payload) };
       default:
         return state;
     }

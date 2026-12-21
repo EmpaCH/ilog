@@ -18,20 +18,24 @@ import {
   TableCell,
   Textarea,
 } from "@heroui/react";
+import { Link } from "@tanstack/react-router";
 import ChevronDownIcon from "@mui/icons-material/ExpandMore";
 import SearchIcon from "@mui/icons-material/Search";
 import openbis from "@openbis/openbis.esm";
 import { useContext } from "react";
 import { AuthContext } from "../../context/auth/authContext";
 import { usePreviewImages } from "../../apis/dataset/useDatasets";
-import { logbookCollectionID, instrumentCollectionID } from "../../apis/shared/environment";
+import { colorMetadataKey } from "../../apis/shared/environment";
+import { componentCategory, getSampleCategory, instrumentCategory } from "../../apis/shared/category";
+import { isLogbookEntry } from "../../apis/logbook/LogbookEntryAPI";
+import { getTypeDisplayName } from "../../apis/type/commonType";
 
 interface ComponentListPropertyEditorProps {
   dispatch: React.Dispatch<any>;
   objectType?: string;
   multivalued?: boolean;
   value?: string | string[] | any;
-  currentObjectCode?: string;
+  currentObjectPermId?: string;
   onSelectedComponentsChange?: (permIds: string[]) => void;
   currentInstrumentPermId?: string;
   isReadOnly?: boolean;
@@ -47,7 +51,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
   objectType,
   multivalued,
   value,
-  currentObjectCode,
+  currentObjectPermId,
   onSelectedComponentsChange,
   currentInstrumentPermId,
   isReadOnly,
@@ -69,7 +73,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
   const [selectedKeys, setSelectedKeys] = useState<Selection>(new Set([]));
   const [allComponents, setAllComponents] = useState<openbis.Sample[]>([]);
   const [components, setComponents] = useState<openbis.Sample[]>([]);
-  const [storedCurrentObjectCode, setStoredCurrentObjectCode] = useState<string | undefined>(currentObjectCode);
+  const [storedCurrentObjectPermId, setStoredCurrentObjectPermId] = useState<string | undefined>(currentObjectPermId);
 
   const sessionToken = (apiFacade as any)?._private?.sessionToken as string | undefined;
   // Limit preview image fetches to the first 20 visible rows to avoid
@@ -80,13 +84,13 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
   );
   const { data: previewImages } = usePreviewImages(componentPermIds, sessionToken);
   
-  // Remember the first non-empty currentObjectCode provided by the parent
+  // Remember the first non-empty currentObjectPermId provided by the parent
   useEffect(() => {
-    if (currentObjectCode && currentObjectCode !== storedCurrentObjectCode) {
-      setStoredCurrentObjectCode(currentObjectCode);
+    if (currentObjectPermId && currentObjectPermId !== storedCurrentObjectPermId) {
+      setStoredCurrentObjectPermId(currentObjectPermId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentObjectCode]);
+  }, [currentObjectPermId]);
 
   // Track missing selected permIds (not in allComponents)
   const selectedPermIdsFromValue = useMemo(() => {
@@ -111,6 +115,14 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
   // Fetch missing selected objects (only first, since single select)
   const missingObjectQuery = useGetObjectByPermId(missingSelectedPermIds.length > 0 ? missingSelectedPermIds[0] : undefined);
   const [componentTypes, setComponentTypes] = useState<string[]>([]);
+  // The name shown for each type code in the type filter
+  const typeDisplayNames = useMemo(() => {
+    const names: Record<string, string> = {};
+    for (const component of allComponents) {
+      names[component.getType().getCode()] = getTypeDisplayName(component.getType());
+    }
+    return names;
+  }, [allComponents]);
   const [codeFilter, setCodeFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState<Selection>(new Set([]));
   const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
@@ -138,8 +150,8 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
     if (logentries) {
       // If editing a log entry, exclude the current entry code from the list
       let filteredLogEntries = logentries;
-      if (storedCurrentObjectCode) {
-        filteredLogEntries = logentries.filter((entry) => entry.getCode() !== storedCurrentObjectCode);
+      if (storedCurrentObjectPermId) {
+        filteredLogEntries = logentries.filter((entry) => entry.getPermId().getPermId() !== storedCurrentObjectPermId);
       }
       setAllComponents(filteredLogEntries);
       setComponents(filteredLogEntries);
@@ -153,8 +165,8 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
       if (onlyIlog) {
         filteredData = filteredData.filter(
           // (s) => s.getType().getMetaData()?.["ilog"] === "true"
-          (s) => s.getType().getMetaData()?.["collectionType"] === "COMPONENT_COLLECTION"
-            || s.getType().getMetaData()?.["collectionType"] === "INSTRUMENT_COLLECTION"
+          (s) => getSampleCategory(s) === componentCategory
+            || getSampleCategory(s) === instrumentCategory
         );
       }
       // Apply objectType filter
@@ -170,9 +182,9 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
           );
         }
       }
-      if (storedCurrentObjectCode) {
+      if (storedCurrentObjectPermId) {
         filteredData = filteredData.filter((component) => 
-          component.getCode() !== storedCurrentObjectCode
+          component.getPermId().getPermId() !== storedCurrentObjectPermId
         );
       }
       // In read-only (view) mode, hide components not belonging to this instrument.
@@ -191,7 +203,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
       });
       setComponentTypes([...new Set(componentTypes)]);
     }
-  }, [getObjectsResult.status, getObjectsResult.data, objectType, objectSubtypes, storedCurrentObjectCode, currentInstrumentPermId, logentries]);
+  }, [getObjectsResult.status, getObjectsResult.data, objectType, objectSubtypes, storedCurrentObjectPermId, currentInstrumentPermId, logentries, isReadOnly, onlyIlog]);
 
   // Separately, additively merge a missing selected object into allComponents.
   // Keeping this decoupled prevents an oscillation loop: if we merged and removed
@@ -327,13 +339,14 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
   }, [value, components, missingObjectQuery.data, allComponents]);
 
   // A component's LOCATION can now point at either an instrument (attached) or a
-  // room (just parked there) - only the former should count as "in use" below.
-  const instrumentPermIds = useMemo(() => {
-    if (getObjectsResult.status !== "success") return new Set<string>();
-    return new Set(
+  // location such as a room (just parked there) - only the former should count as "in use" below.
+  // Instrument permId -> display name, to say which instrument a component is attached to.
+  const instrumentNames = useMemo(() => {
+    if (getObjectsResult.status !== "success") return new Map<string, string>();
+    return new Map(
       getObjectsResult.data
-        .filter((o) => o.getType().getMetaData()?.["collectionType"] === instrumentCollectionID)
-        .map((o) => o.getPermId().getPermId())
+        .filter((o) => getSampleCategory(o) === instrumentCategory)
+        .map((o) => [o.getPermId().getPermId(), o.getProperty("NAME") || o.getCode()])
     );
   }, [getObjectsResult.status, getObjectsResult.data]);
 
@@ -346,15 +359,15 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
         .filter((c) => {
           const location = c.getProperty("LOCATION");
           if (!location || location === "" || location === "-") return false;
-          // A room location isn't an instrument attachment - still free to attach.
-          if (!instrumentPermIds.has(location)) return false;
+          // A location (e.g. a room) isn't an instrument attachment - still free to attach.
+          if (!instrumentNames.has(location)) return false;
           // If creating a new instrument (no permId yet), any assigned component is disabled.
           // If editing, only disable if assigned to a DIFFERENT instrument.
           return !currentInstrumentPermId || location !== currentInstrumentPermId;
         })
         .map((c) => c.getPermId().getPermId())
     );
-  }, [allComponents, currentInstrumentPermId, isReadOnly, usedForLogentry, instrumentPermIds]);
+  }, [allComponents, currentInstrumentPermId, isReadOnly, usedForLogentry, instrumentNames]);
 
   const sortComponents = (descriptor: SortDescriptor) => {
     const sortedComponents = [...components].sort((a, b) => {
@@ -410,8 +423,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
       if (parents.length > 0) {
         for (const p of parents) {
           try {
-            const isLogbookEntry = p.getExperiment && p.getExperiment().getCode() === logbookCollectionID;
-            if (isLogbookEntry && !parentEntry) {
+            if (isLogbookEntry(p) && !parentEntry) {
               parentEntry = p.getProperty("NAME") || p.getCode() || "";
             }
             if (parentEntry) break;
@@ -431,7 +443,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
           }}
         >
           <TableCell>{component.getProperty("NAME")}</TableCell>
-          <TableCell style={{ color: component.getType().getMetaData()["color"] }}>{ component.getType().getDescription() }</TableCell>
+          <TableCell style={{ color: component.getType().getMetaData()[colorMetadataKey] }}>{getTypeDisplayName(component.getType())}</TableCell>
           <TableCell>{parentEntry}</TableCell>
           <TableCell>{(component.getProperty("VALID_FROM") && typeof component.getProperty("VALID_FROM") === "string" && component.getProperty("VALID_FROM").includes("T"))
             ? component.getProperty("VALID_FROM").replace("T", " ").split(".")[0]
@@ -467,16 +479,51 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
         </TableRow>
       );
     }
+    // The row itself toggles the selection, so the link must not pass the press on to it
+    const stop = (event: React.SyntheticEvent) => event.stopPropagation();
     return (
       <TableRow key={component.getPermId().getPermId()}>
         {previewCell}
-        <TableCell>{component.getProperty("NAME")}</TableCell>
+        <TableCell>
+          <Link
+            to="/objects/creator"
+            search={{ mode: "view", permid: permId } as any}
+            // While editing, open it in a new tab so unsaved changes here are kept
+            target={isReadOnly ? undefined : "_blank"}
+            className="text-blue-600 hover:underline"
+            onPointerDown={stop}
+            onMouseDown={stop}
+            onClick={stop}
+            onKeyDown={stop}
+          >
+            {component.getProperty("NAME") || component.getCode()}
+          </Link>
+        </TableCell>
         <TableCell>{component.getType().getCode()}</TableCell>
         <TableCell>
           {isSelected ? (
             <span className="text-xs text-brown-600 font-medium">Selected</span>
           ) : isDisabled ? (
-            <span className="text-xs text-red-500">Already in use</span>
+            <span className="text-xs text-red-500">
+              Attached to{" "}
+              {instrumentNames.has(component.getProperty("LOCATION")) ? (
+                <Link
+                  to="/objects/creator"
+                  search={{ mode: "view", permid: component.getProperty("LOCATION") } as any}
+                  // Disabled rows only show up while editing, so keep the unsaved changes here
+                  target="_blank"
+                  className="underline hover:text-red-700"
+                  onPointerDown={stop}
+                  onMouseDown={stop}
+                  onClick={stop}
+                  onKeyDown={stop}
+                >
+                  {instrumentNames.get(component.getProperty("LOCATION"))}
+                </Link>
+              ) : (
+                "another instrument"
+              )}
+            </span>
           ) : (
             <span className="text-xs text-green-600">Available</span>
           )}
@@ -536,7 +583,7 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
                 >
                   {componentTypes.map((type) => (
                     <DropdownItem key={type}>
-                      {type}
+                      {typeDisplayNames[type] ?? type}
                     </DropdownItem>
                   ))}
                 </DropdownMenu>

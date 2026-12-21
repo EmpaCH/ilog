@@ -173,7 +173,7 @@ export const Trashcan = () => {
       >
         <TableHeader>
           <TableColumn>Name</TableColumn>
-          <TableColumn>Category</TableColumn>
+          <TableColumn>Kind</TableColumn>
           <TableColumn>Type</TableColumn>
           <TableColumn>Reason</TableColumn>
           <TableColumn> </TableColumn>

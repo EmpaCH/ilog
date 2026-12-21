@@ -12,14 +12,7 @@ import {
   objectListLocalReducer,
   EMPTY_OBJECT_LIST_DEFINITION,
 } from "./ObjectLocalActions";
-import {
-  componentCollectionID,
-  instrumentCollectionID,
-  logbookCollectionID,
-  componentCollectionName,
-  instrumentCollectionName,
-  logbookCollectionName,
-} from "../../apis/shared/environment";
+import { categoryLabels, getSampleCategory } from "../../apis/shared/category";
 import openbis from "@openbis/openbis.esm";
 import { usePreviewImages } from "../../apis/dataset/useDatasets";
 
@@ -27,7 +20,7 @@ export const ObjectList = () => {
   const { apiFacade } = useContext(AuthContext);
   const allObjectsResult = useGetIlogObjects();
   // LOCATION holds a permId pointing at either an instrument (component
-  // attachment) or a room - rooms live outside the iLog collections, so an
+  // attachment) or a location (e.g. a room) - locations aren't iLog objects, so an
   // instance-wide search is needed to resolve names for both.
   const allInstanceObjectsResult = useGetAllObjects();
   const deleteObjectResult = useDeleteObject();
@@ -54,13 +47,13 @@ export const ObjectList = () => {
     code: string,
   ) => {
     // Check if this is a component attached to an instrument (LOCATION can also
-    // point at a room, which isn't an "attachment" and shouldn't block deletion).
+    // point at a location, which isn't an "attachment" and shouldn't block deletion).
     const objectToDelete = objects.find((obj) => obj.getCode() === code);
     if (objectToDelete) {
       const location = objectToDelete.getProperty("LOCATION");
       if (location && location.trim() !== "") {
         // `objects` only contains Instruments and Components (see useGetIlogObjects),
-        // so a match here can only be an instrument - a room location won't match.
+        // so a match here can only be an instrument - a location won't match.
         const instrument = objects.find((obj) => obj.getPermId().getPermId() === location);
         if (instrument) {
           handleMessage(
@@ -93,43 +86,17 @@ export const ObjectList = () => {
     setDeleteTarget(null);
   };
 
-  const onEdit = async (
-    code: string,
-  ) => {
-    const object = objects.find((t) => t.getCode() === code);
-    if (object) {
-      navigate({
-        to: `/objects/creator?mode=edit&objectcode=${object.getCode()}`,
-      });
-    } else {
-      handleMessage(`Object with code '${code}' not found.`, false, true);
-    }
+  // Objects are opened by permId: codes are only unique within a space or collection
+  const onEdit = (_code: string, permId: string) => {
+    navigate({ to: "/objects/creator", search: { mode: "edit", permid: permId } as any });
   };
 
-  const onView = async (
-    code: string
-  ) => {
-    const object = objects.find((t) => t.getCode() === code);
-    if (object) {
-      navigate({
-        to: `/objects/creator?mode=view&objectcode=${object.getCode()}`,
-      });
-    } else {
-      handleMessage(`Object with code '${code}' not found.`, false, true);
-    }
+  const onView = (_code: string, permId: string) => {
+    navigate({ to: "/objects/creator", search: { mode: "view", permid: permId } as any });
   };
 
-  const onHistory = async (
-    code: string,
-  ) => {
-    const object = objects.find((t) => t.getCode() === code);
-    if (object) {
-      navigate({
-        to: `/objects/history?objectcode=${object.getCode()}`,
-      });
-    } else {
-      handleMessage(`Object with code '${code}' not found.`, false, true);
-    }
+  const onHistory = (_code: string, permId: string) => {
+    navigate({ to: "/objects/history", search: { permid: permId } as any });
   };
 
   const handleMessage = (
@@ -153,17 +120,6 @@ export const ObjectList = () => {
     });
     return map;
   }, [allInstanceObjectsResult.data]);
-
-  const getCollectionName = (collectionType: string | undefined): string => {
-    if (collectionType === instrumentCollectionID) {
-      return instrumentCollectionName;
-    } else if (collectionType === componentCollectionID) {
-      return componentCollectionName;
-    } else if (collectionType === logbookCollectionID) {
-      return logbookCollectionName;
-    }
-    return "Unknown";
-  };
 
   const columns: Column[] = [
     {
@@ -189,7 +145,7 @@ export const ObjectList = () => {
     },
     {
       key: "baseType",
-      name: "iLog Type",
+      name: "Category",
       sorting: true,
       align: "start",
       filterable: true,
@@ -212,8 +168,6 @@ export const ObjectList = () => {
 
   const rows: ObjectRow[] = objects.map(
     (obj: openbis.Sample) => {
-      const metadata = obj.getType().getMetaData();
-      const collectionType = metadata["collectionType"];
       const permId = obj.getPermId().getPermId();
       const location = obj.getProperty("LOCATION");
       const hasLocation = !!location && location.trim() !== "";
@@ -224,7 +178,7 @@ export const ObjectList = () => {
         preview: imagesLoaded ? (previewImages[permId] ?? null) : undefined,
         name: obj.getProperty("NAME") || obj.getCode(),
         type: obj.getType().getCode(),
-        baseType: getCollectionName(collectionType),
+        baseType: categoryLabels[getSampleCategory(obj)] ?? "Unknown",
         location: hasLocation ? (locationNamesByPermId.get(location) ?? location) : "Unknown",
       }
     }

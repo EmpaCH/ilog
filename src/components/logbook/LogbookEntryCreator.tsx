@@ -31,7 +31,9 @@ import {
   // ReconstructedHistory,
   LogbookEntryDefinition,
 } from "../../apis/logbook/commonLogbookEntry";
-import { iLogID, iLogLogbookID, logbookCollectionID } from "../../apis/shared/environment";
+import { defaultCollectionMetadataKey } from "../../apis/shared/environment";
+import { CollectionSelect } from "../shared/CollectionSelect";
+import { isLogbookEntry } from "../../apis/logbook/LogbookEntryAPI";
 import {
   PropertyTypesSchema,
   ObjectTypeDefinition,
@@ -63,6 +65,8 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
   const logbookEntryUpdate = useUpdateLogbookEntry();
   const allLogbookEntriesQuery = useGetAllLogbookEntries();
   const navigate = useNavigate();
+  // Collection a new entry is stored in, preselected from the type's default collection
+  const [collectionIdentifier, setCollectionIdentifier] = useState("");
 
   let [isEditMode, setIsEditMode] = useState(mode === "edit" || mode === "create");
   // let [openbisSample, setOpenbisSample] = useState<openbis.Sample | undefined>(undefined);
@@ -112,8 +116,9 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
     }
   }, [isValidFromSelected]);
 
-  // Apply schema whenever state.type or logbookEntryTypes.data changes.
-  // Using logbookEntryTypes.data (not .status) avoids re-running on background
+  // Apply schema whenever state.type or logbookEntryTypes.data changes, and when the loaded entry
+  // changes: reloading it (e.g. after an update) resets the state without a schema while the type
+  // stays the same. Using logbookEntryTypes.data (not .status) avoids re-running on background
   // refetch status cycles. The ref guard prevents re-running when data gets a
   // new reference but the type and its schema haven't actually changed.
   useEffect(() => {
@@ -127,7 +132,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
     schemaComputedForRef.current = state.type;
     createLogbookEntrySchemaBasedOnType(state.type, mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.type, logbookEntryTypes.data, mode]);
+  }, [state.type, logbookEntryTypes.data, mode, logbookEntryResult.data]);
 
   const createLogbookEntrySchemaBasedOnType = (
     type: string,
@@ -150,15 +155,12 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
         payload: propertyTypes as PropertyTypesSchema,
       });
 
-      // Initialize property values for create mode
+      // In create mode, drop the values of properties the previously selected type had but this
+      // one doesn't: openBIS refuses to create an entry with them
       if (mode === "create") {
-        const propertyValues: { [key: string]: any } = {};
-        Object.values(propertyTypes).flat().forEach((property) => {
-          propertyValues[property.code] = undefined;
-        });
         dispatch({
-          type: "SET_PROPERTY_VALUES",
-          payload: propertyValues,
+          type: "KEEP_PROPERTY_VALUES",
+          payload: Object.values(propertyTypes).flat().map((property) => property.code),
         });
       } else {
         // Merge schema into logbookEntryTemplate so cancel can reset to full original state
@@ -174,7 +176,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
 
       if (newOpenbisSample) {
         // Determine parent roles from parents list. Prefer explicit parent relationship.
-        // Parent that is in the LOGBOOK collection is considered a logbook-entry parent.
+        // A parent of a logbook entry type is the parent logbook entry; any other parent is the object.
         let foundParentObjectPermId = "";
         let foundParentLogbookEntryPermId = "";
         const parents = newOpenbisSample.getParents();
@@ -182,7 +184,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
           for (const p of parents) {
             try {
               const perm = p.getPermId().getPermId();
-              const isLogbook = p.getExperiment().getCode() === logbookCollectionID;
+              const isLogbook = isLogbookEntry(p);
               if (isLogbook && !foundParentLogbookEntryPermId) {
                 foundParentLogbookEntryPermId = perm;
                 setParentLogbookEntryPermId(foundParentLogbookEntryPermId);
@@ -223,6 +225,10 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
       onError("Parent Object is required.");
       return;
     }
+    if (mode === "create" && !collectionIdentifier) {
+      onError("Collection is required.");
+      return;
+    }
     localDispatch({ type: "CLEAR" });
 
     if (mode === "edit" || (mode === "view" && isEditMode)) {
@@ -243,9 +249,10 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
         },
         onSuccess: () => {
           onSuccess("Logbook entry updated successfully!");
-          setTimeout(() => {
-            onBack();
-          }, 2000);
+          // Show the updated entry in view mode; the URL only changes when it was opened with mode=edit
+          setIsEditMode(false);
+          navigate({ to: "/logbook/creator", search: { mode: "view", logbookEntryCode }, replace: true });
+          setTimeout(() => localDispatch({ type: "SET_SHOW_MESSAGE", payload: false }), 2000);
         },
       });
     } else {
@@ -260,6 +267,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
           ...state.propertyValues,
           VALID_FROM: state.validFrom.toString(),
         },
+        collectionIdentifier,
         parentPermIds: parentPermIds,
       }, {
         onError: (err) => {
@@ -267,7 +275,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
         },
         onSuccess: () => {
           onSuccess("Logbook entry created successfully!");
-          onClear(2000);
+          setTimeout(onBack, 2000);
         },
       });
     }
@@ -371,7 +379,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
             multivalued={false}
             value={parentObjectPermId ? [parentObjectPermId] : undefined}
             isReadOnly={mode === "view" && !isEditMode}
-            currentObjectCode={logbookEntryCode}
+            currentObjectPermId={logbookEntryResult.data?.[0]?.getPermId().getPermId()}
             usedForLogentry={true}
           />
         </div>
@@ -385,7 +393,7 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
             multivalued={false}
             value={parentLogbookEntryPermId ? [parentLogbookEntryPermId] : []}
             isReadOnly={mode === "view" && !isEditMode}
-            currentObjectCode={logbookEntryCode}
+            currentObjectPermId={logbookEntryResult.data?.[0]?.getPermId().getPermId()}
           />
         </div>
         <Divider className="my-4" />
@@ -408,21 +416,33 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
           onSelectionChange={(value) => {
             if (value) {
               createLogbookEntrySchemaBasedOnType(value.toString(), "create");
+              // Preselect the type's default collection; otherwise keep the current choice
+              const defaultCollection = logbookEntryTypes.data
+                ?.find((it) => it.code === value.toString())
+                ?.sampleType.getMetaData()?.[defaultCollectionMetadataKey];
+              if (defaultCollection) {
+                setCollectionIdentifier(defaultCollection);
+              }
             }
           }}
         >
-          {(type) => <AutocompleteItem key={type.key} aria-label={type.description || type.key}>{type.description}</AutocompleteItem>}
+          {(type) => <AutocompleteItem key={type.key} textValue={type.name}>{type.name}</AutocompleteItem>}
         </Autocomplete>
+        {mode === "create" && (
+          <CollectionSelect
+            isRequired
+            label="Collection"
+            description="Where the new entry is stored in openBIS."
+            value={collectionIdentifier}
+            onChange={setCollectionIdentifier}
+          />
+        )}
         {state.type !== "" ? (
           <LogbookEntryPropertyEditor
             isReadOnly={mode === "view" && !isEditMode}
             state={state}
             dispatch={dispatch}
-            hiddenPropertyCodes={[
-              iLogID,
-              iLogLogbookID,
-              "VALID_FROM",
-            ]}
+            hiddenPropertyCodes={["VALID_FROM"]}
           />) : (
           <p className="text-gray-500">
             Please select a type.
@@ -456,13 +476,12 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
                 className="mx-2"
                 isDisabled={localState.loading || logbookEntryCreation.isPending || logbookEntryUpdate.isPending}
                 onPress={() => {
-                  if (mode === "view") {
-                    setIsEditMode(false);
+                  if (mode === "view" || mode === "edit") {
+                    // Put the form back to the saved entry, without reloading the page
+                    if (mode === "view") setIsEditMode(false);
                     dispatch({ type: "RESET", payload: logbookEntryTemplate });
                     setParentObjectPermId(originalParentObjectPermId);
                     setParentLogbookEntryPermId(originalParentLogbookEntryPermId);
-                  } else if (mode === "edit") {
-                    window.location.reload();
                   } else {
                     onClear(0);
                   }

@@ -8,6 +8,8 @@ import {
   LocalPropertyType,
 } from "../propertyType/commonPropertyType";
 import { iLogGeneralInfoGroup } from "../shared/types";
+import { defaultCollectionMetadataKey, colorMetadataKey, iconMetadataKey } from "../shared/environment";
+import { getTypeCategory, logbookEntryCategory } from "../shared/category";
 
 // Define primitive data types
 const PRIMITIVE_DATA_TYPES = [
@@ -62,7 +64,14 @@ export interface ObjectTypeDefinition {
   description: string;
   propertyTypes: PropertyTypesSchema | ResolvedPropertyTypeSchema;
   baseType?: string;
-  collectionType: string;
+  // iLog category of the type (see apis/shared/category.ts), "" if not an iLog type
+  category: string;
+  // Identifier of the collection new objects of this type are stored in by default
+  defaultCollection?: string;
+  // Color (hex) used to show objects of this type, e.g. logbook entries in the logbook
+  color?: string;
+  // Optional icon of a logbook entry type, stored in the type metadata
+  icon?: string;
   metadata?: Record<string, string>;
 }
 
@@ -366,6 +375,136 @@ export function findAncestors(
   return inner(type, allTypes);
 }
 
+// A property group renamed to the name of another group keeps its own tab until the type is
+// saved: its key gets this invisible separator and a number, which `groupName` leaves out
+const duplicateGroupMarker = "⁣";
+
+/**
+ * The name of a property group, as shown and saved, from its key in the editor.
+ * @param key - The key of the group in the property types schema.
+ */
+export function groupName(key: string): string {
+  return key.split(duplicateGroupMarker)[0];
+}
+
+/**
+ * Whether two group keys name the same group: names that differ only in case or spacing, such as
+ * `General Info` and `general  info`, are the same group.
+ * @param a - A group key or name.
+ * @param b - Another group key or name.
+ */
+export function isSameGroup(a: string, b: string): boolean {
+  const normalize = (key: string) => groupName(key).replace(/\s+/g, " ").trim().toLowerCase();
+  return normalize(a) === normalize(b);
+}
+
+/**
+ * The key for a group of the given name: the name itself, or the name with a hidden number when
+ * another group already has that name.
+ * @param name - The name of the group.
+ * @param existingKeys - The keys of the other groups.
+ */
+export function uniqueGroupKey(name: string, existingKeys: string[]): string {
+  if (!existingKeys.some((key) => isSameGroup(key, name))) return name;
+  let n = 2;
+  while (existingKeys.includes(`${name}${duplicateGroupMarker}${n}`)) n++;
+  return `${name}${duplicateGroupMarker}${n}`;
+}
+
+/**
+ * Merge the groups that have the same name, for saving: the properties of a later group are added
+ * after those of the first group of that name, which keeps its position and its spelling.
+ * @param schema - The properties by group key.
+ */
+export function mergeGroupsByName(schema: PropertyTypesSchema): PropertyTypesSchema {
+  const merged: PropertyTypesSchema = {};
+  for (const [key, properties] of Object.entries(schema)) {
+    const name = Object.keys(merged).find((existing) => isSameGroup(existing, key)) ?? groupName(key);
+    merged[name] = [...(merged[name] ?? []), ...properties];
+  }
+  return merged;
+}
+
+/**
+ * Find the codes of all types derived from a type: its children, their children, and so on.
+ * @param code - The code of the type.
+ * @param allTypes - All types, with the code of their ancestor in `baseType`.
+ */
+export function findDescendants(
+  code: string,
+  allTypes: { code: string; baseType?: string }[],
+): Set<string> {
+  const descendants = new Set<string>();
+  const toVisit = [code.toUpperCase()];
+  while (toVisit.length > 0) {
+    const parent = toVisit.pop()!;
+    for (const type of allTypes) {
+      const typeCode = type.code.toUpperCase();
+      // Checking `descendants` also stops at a cycle in badly edited metadata
+      if (type.baseType?.toUpperCase() === parent && !descendants.has(typeCode)) {
+        descendants.add(typeCode);
+        toVisit.push(typeCode);
+      }
+    }
+  }
+  return descendants;
+}
+
+/**
+ * Whether a type has an ancestor that exists. An ancestor is set once and can't be changed or
+ * removed afterwards; a type whose `baseType` names a type that doesn't exist (such as `ILOG`,
+ * written by older iLog versions) counts as having none, so it can still get one.
+ * @param baseType - The code of the type's ancestor as saved, if any.
+ * @param allTypeCodes - The codes of all types.
+ */
+export function hasExistingAncestor(baseType: string | undefined, allTypeCodes: string[]): boolean {
+  return !!baseType && allTypeCodes.some((code) => code.toUpperCase() === baseType.toUpperCase());
+}
+
+/**
+ * The properties of an existing type after its (not yet saved) ancestor changes. The type keeps
+ * its own properties and gets the new ancestor's properties it lacks, in the same section as in
+ * the ancestor, after the section's own properties. Properties that only came from the previously
+ * chosen ancestor, and that the saved type doesn't have, are taken away again.
+ * @param current - The properties shown in the editor.
+ * @param savedCodes - The codes of the properties the saved type has.
+ * @param previousAncestor - The properties of the ancestor chosen before, if any.
+ * @param newAncestor - The properties of the newly chosen ancestor, if any.
+ */
+export function switchAncestorProperties(
+  current: PropertyTypesSchema,
+  savedCodes: Set<string>,
+  previousAncestor: PropertyTypesSchema | undefined,
+  newAncestor: PropertyTypesSchema | undefined,
+): PropertyTypesSchema {
+  const upperSaved = new Set([...savedCodes].map((code) => code.toUpperCase()));
+  const toRemove = new Set(
+    Object.values(previousAncestor ?? {})
+      .flat()
+      .map((property) => property.code.toUpperCase())
+      .filter((code) => !upperSaved.has(code))
+  );
+  const result: PropertyTypesSchema = {};
+  for (const [section, properties] of Object.entries(current)) {
+    const kept = properties.filter((property) => !toRemove.has(property.code.toUpperCase()));
+    // A section emptied only by taking the previous ancestor's properties away goes with them
+    if (kept.length > 0 || properties.length === 0) {
+      result[section] = kept;
+    }
+  }
+  const present = new Set(Object.values(result).flat().map((property) => property.code.toUpperCase()));
+  for (const [ancestorSection, properties] of Object.entries(newAncestor ?? {})) {
+    const missing = properties.filter((property) => !present.has(property.code.toUpperCase()));
+    if (missing.length > 0) {
+      // Into the type's group of the same name, if it has one
+      const section = Object.keys(result).find((key) => isSameGroup(key, ancestorSection)) ?? ancestorSection;
+      result[section] = [...(result[section] ?? []), ...missing];
+      missing.forEach((property) => present.add(property.code.toUpperCase()));
+    }
+  }
+  return result;
+}
+
 /**
  * Adds property types to an openBIS object type.
  * @param objectType - The openBIS object type to add property types to.
@@ -375,33 +514,18 @@ export function convertPropertyAssignmentsToPropertyTypesSchema(
 ): PropertyTypesSchema {
   const propertyTypes: PropertyTypesSchema = {};
 
-  const sections = propertyAssignments
-    .map((assignment) => {
-      const section = assignment.getSection();
-      return (section && section.trim()) || iLogGeneralInfoGroup;
-    })
-    .filter((section, index, self) => {
-      return self.indexOf(section) === index;
-    });
+  // Order by ordinal rather than relying on the order openBIS returns
+  propertyAssignments = [...propertyAssignments].sort(
+    (a, b) => (a.getOrdinal() ?? 0) - (b.getOrdinal() ?? 0)
+  );
 
-  sections.forEach((section) => {
-    const propertyTypesBySection = propertyAssignments
-      .filter((assignment) => {
-        const assignmentSection = assignment.getSection();
-        const normalizedSection = (assignmentSection && assignmentSection.trim()) || iLogGeneralInfoGroup;
-        return normalizedSection === section;
-      })
-      .map((assignment) => {
-        return assignment.getPropertyType();
-      });
-
-    // Convert property types (converted values are local variants)
-    const convertedProperties = propertyTypesBySection.map(convertOpenBISPropertyType);
-
-    if (convertedProperties.length > 0) {
-      propertyTypes[section] = convertedProperties;
-    }
-  });
+  // Sections that differ only in case or spacing are one group, named as the first of them
+  for (const assignment of propertyAssignments) {
+    const section = assignment.getSection()?.trim() || iLogGeneralInfoGroup;
+    const group = Object.keys(propertyTypes).find((key) => isSameGroup(key, section)) ?? section;
+    // Converted values are local variants
+    propertyTypes[group] = [...(propertyTypes[group] ?? []), convertOpenBISPropertyType(assignment.getPropertyType())];
+  }
 
   return propertyTypes;
 }
@@ -414,14 +538,123 @@ export function convertPropertyAssignmentsToPropertyTypesSchema(
 export function convertOpenBISSampleTypeToObjectTypeDefinition(
   sampleType: openbis.SampleType
 ): ObjectTypeDefinition {
+  const category = getTypeCategory(sampleType);
+  const { icon, description } = getIconAndDescription(sampleType);
   return {
     code: sampleType.getCode(),
     generatedCodePrefix: sampleType.getGeneratedCodePrefix(),
-    description: sampleType.getDescription(),
+    description,
     propertyTypes: convertPropertyAssignmentsToPropertyTypesSchema(
       sampleType.getPropertyAssignments()
     ),
     baseType: sampleType.getMetaData()["baseType"],
-    collectionType: sampleType.getMetaData()["collectionType"],
+    category,
+    defaultCollection: sampleType.getMetaData()[defaultCollectionMetadataKey],
+    color: sampleType.getMetaData()[colorMetadataKey],
+    icon,
   };
+}
+
+/**
+ * Get the icon and description of an object type. Only logbook entry types have an icon, stored
+ * in the type metadata.
+ * @param type - The openBIS sample type.
+ */
+function getIconAndDescription(type: openbis.SampleType): { icon?: string; description: string } {
+  const description = type.getDescription() ?? "";
+  if (getTypeCategory(type) !== logbookEntryCategory) {
+    return { description };
+  }
+  const icon = type.getMetaData()?.[iconMetadataKey];
+  return icon ? { icon, description } : { description };
+}
+
+/**
+ * Turn an openBIS code such as `SAMPLE_PREP` into title case, such as `Sample Prep`.
+ * @param code - The code to convert.
+ */
+function codeToTitleCase(code: string): string {
+  return code
+    .split("_")
+    .filter((word) => word.length > 0)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+/**
+ * Get the name iLog shows for an object type: its code, or for logbook entry types the code in title case,
+ * with the icon in front when the type has one.
+ * @param type - The openBIS sample type, fetched with its metadata.
+ */
+export function getTypeDisplayName(type: openbis.SampleType): string {
+  if (getTypeCategory(type) !== logbookEntryCategory) {
+    return type.getCode();
+  }
+  const { icon } = getIconAndDescription(type);
+  const name = codeToTitleCase(type.getCode());
+  return icon ? `${icon} ${name}` : name;
+}
+
+/**
+ * The code to show after the ancestor of a new type changes. The code is prefilled with
+ * `ANCESTOR.`, and the user can keep, complete or delete it. When the ancestor changes again, the
+ * previous ancestor's prefix is replaced and what was typed after it is kept. A code the user
+ * wrote without that prefix is left alone.
+ * @param code - The code entered so far.
+ * @param previousAncestor - The code of the previous ancestor, "" if there was none.
+ * @param newAncestor - The code of the new ancestor, "" if there is none.
+ */
+export function prefillCodeForAncestor(code: string, previousAncestor: string, newAncestor: string): string {
+  const previousPrefix = previousAncestor ? `${previousAncestor}.` : "";
+  let rest: string;
+  if (previousPrefix && code.toUpperCase().startsWith(previousPrefix.toUpperCase())) {
+    rest = code.slice(previousPrefix.length);
+  } else if (code === "") {
+    rest = "";
+  } else {
+    return code;
+  }
+  return newAncestor ? `${newAncestor}.${rest}` : rest;
+}
+
+/**
+ * The prefix of generated object codes when none is given: the first 4 characters of the type
+ * code's last part, so that subtypes such as `LASER.FIBER` (`FIBE`) don't share their
+ * ancestor's prefix (`LASE`).
+ * @param code - The type code.
+ */
+export function defaultCodePrefix(code: string): string {
+  const lastPart = code.split(".").filter((part) => part.length > 0).pop() ?? code;
+  return lastPart.slice(0, 4);
+}
+
+/**
+ * The default collection of a new type after its ancestor changes: the new ancestor's default
+ * collection, unless the user chose another one. A collection that is empty or was taken from the
+ * previous ancestor follows the new ancestor (and is cleared if it has none).
+ * @param current - The default collection chosen so far, "" for none.
+ * @param previousAncestorCollection - The previous ancestor's default collection, "" for none.
+ * @param newAncestorCollection - The new ancestor's default collection, "" for none.
+ */
+export function inheritDefaultCollection(
+  current: string,
+  previousAncestorCollection: string,
+  newAncestorCollection: string,
+): string {
+  return current === "" || current === previousAncestorCollection ? newAncestorCollection : current;
+}
+
+/**
+ * Count, per property type code, the object types it is assigned to.
+ * @param types - The object types, fetched with their property assignments.
+ */
+export function countPropertyTypeUsage(types: openbis.SampleType[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const type of types) {
+    for (const assignment of type.getPropertyAssignments() ?? []) {
+      const code = assignment.getPropertyType()?.getCode();
+      if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
