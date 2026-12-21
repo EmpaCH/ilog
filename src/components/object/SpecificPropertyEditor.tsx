@@ -114,6 +114,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
       linkedPermId = (propertyValue as any[])[0];
     }
   }
+  // Lab 205 migration only (component locations, see docs/lab205-migration.md):
   // LOCATION should always hold a perm ID, but some existing components were
   // written with the instrument's CODE instead (a since-fixed bug in the
   // instrument save flow) - fall back to a code lookup so those still

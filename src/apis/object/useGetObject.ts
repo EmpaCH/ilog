@@ -19,7 +19,11 @@ export const useGetObject = (permId: string) => {
   });
 };
 
-/** The objects with this code. Only for old values that hold a code instead of a permId. */
+/**
+ * The objects with this code. Only for old values that hold a code instead of a permId.
+ * Lab 205 migration only (component locations, see docs/lab205-migration.md): delete with
+ * GET_OBJECTS_BY_CODE_QUERY_PREFIX and getObjectsByCode.
+ */
 export const useGetObjectsByCode = (code: string) => {
   const { apiFacade } = useContext(AuthContext);
 

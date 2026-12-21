@@ -120,6 +120,8 @@ export async function getObject(
 /**
  * Get the objects with a code. Only for old values that hold a code instead of a permId:
  * several objects can share a code.
+ * Lab 205 migration only (component locations, see docs/lab205-migration.md): delete with
+ * useGetObjectsByCode.
  */
 export async function getObjectsByCode(
   api: openbis.OpenBISJavaScriptFacade,
