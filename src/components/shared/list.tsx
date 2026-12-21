@@ -239,7 +239,9 @@ export const List = (props: {
       </div>
       <div className="flex justify-between items-center">
         <span className="text-default-400 text-small">
-          Total {props.rows.length} items
+          {filteredItems.length === props.rows.length
+            ? `Total ${props.rows.length} items`
+            : `${filteredItems.length} of ${props.rows.length} items`}
         </span>
         <label className="flex items-center text-default-400 text-small">
           Rows per page:

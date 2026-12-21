@@ -78,6 +78,7 @@ The **Settings** page (previously "Import") is only visible to openBIS instance 
 - **Renaming property groups:** renaming a group after pressing Edit on a type's view page is now saved. A group can be given the name of another group: it keeps its own tab (shown in italics) while editing, so properties can still be added to it, and the groups of the same name are merged when the type is saved. Names that differ only in case or spacing (`General Info`, `general info`) count as the same: picking an ancestor puts its properties into the type's group of that name, and a type saved with such groups shows them as one group, named as the first, and saves them as one the next time it is saved. Before, the tab showed the new name but saving kept the old one (e.g. `GROUP1`), so groups that looked alike were not merged. Spaces around a group name are dropped, and Enter finishes the name.
 - **Collection pickers** show collections as "Name (identifier)", sorted by name, with unnamed collections first.
 - **Renamed columns:** "iLog Type" is now "Category" in the object and type lists and "Imported as" in Import Object Types; the type list's "Code" column is now "Name"; the trashcan's "Category" column is now "Kind".
+- **Item count of filtered lists:** the object, type and logbook lists showed the total number of items even when filtered. With a search or filter, they now show how many items match, e.g. "3 of 42 items".
 - **Light mode only:** iLog no longer switches to dark colors when the browser or OS is in dark mode.
 
 ### Removed
