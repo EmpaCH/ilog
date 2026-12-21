@@ -4,6 +4,27 @@ Lab 205 is the only lab running the old iLog version, which only worked with Lab
 
 Lab 205's data stays where it is: nothing is moved or deleted. The existing Instrument, Component and Logbook entry types were recognised through their old `collectionType` key during the migration, until each type got the new `category` key and that fallback was removed (see section 4). The migration is mainly about telling iLog where things are, and fixing a few old values with the buttons in Settings → Maintenance.
 
+## Status (December 2026)
+
+Dev 205 was out of order, so the migration went directly to Lab 205: the steps were done on Lab 205's data with this branch on ilog-dev (deployed with **deploy_dev**, Lab 205 chosen in the instance dropdown). **Production (ilog.empa.ch) still runs the old version; the branch is not merged yet.**
+
+**Done on Lab 205:**
+- [Before the switch](#before-the-switch), steps 1 to 4: numbers noted, logbook entry types checked and fixed, `LOCATION` and `ELN_PREVIEW` checked. Step 5 (rehearsal on Dev 205) was skipped.
+- [Right after deployment](#right-after-deployment-an-admin-in-ilog), steps 1 to 3, from ilog-dev. Component locations found nothing to fix ([section 5](#5-verification-of-code-changes)); Types in the ELN was registered.
+- Section 4, [Before removing anything](#before-removing-anything): checks 1, 2, 3 and 5. `ILOG` and `ILOG_LOGBOOK` were unassigned from Lab 205's types.
+
+**Already removed in this branch** (see [What to remove](#what-to-remove)): the hiding of `ILOG` / `ILOG_LOGBOOK`, the `collectionType` fallback, and reading the icon from the start of the description. They reach production with the merge.
+
+**The old version on ilog.empa.ch is probably affected already.** It recognises logbook entry types by `ILOG_LOGBOOK`, which is now unassigned, and instrument and component types by `collectionType`, which saving a type in the Types page replaced with `category` (see [Rollback limitation](#before-the-switch), step 7). Its users may miss logbook entries, instruments or components until the switch. Nothing is deleted. So the switch should follow soon, and a rollback to the old version is no longer useful.
+
+**Still to do:**
+1. Push the branch, press **deploy_dev**, and check on ilog-dev against Lab 205 that the removals above work: objects, logbook entries and object histories don't show `ILOG` / `ILOG_LOGBOOK`; logbook entry types show their icons; all instrument, component and logbook entry types and their objects are listed. These removals have only been checked with the unit tests so far.
+2. Tell the users ([For the users](#for-the-users)), then do [the switch](#the-switch): merge into `master`. Note the production image digest first.
+3. Run [Check](#check) on ilog.empa.ch.
+4. Remove the Settings → Maintenance code ([What to remove](#what-to-remove)). It is no longer shown: `<Maintenance />` and its import are commented out in `settings.tsx`.
+5. Check 4: search openBIS for datasets of type `IMAGES`, then decide about the `IMAGES` handling.
+6. In openBIS, if nothing else uses them: delete the `ILOG` and `ILOG_LOGBOOK` property types and the `ILOG_BASE_TYPES` vocabulary, and remove the metadata `baseType = ILOG` from the types that have it.
+
 ## 1. What the new version does with Lab 205's old setup
 
 | Old setup | What the new version does | Removed when |
@@ -14,7 +35,7 @@ Lab 205's data stays where it is: nothing is moved or deleted. The existing Inst
 | The `ILOG` and `ILOG_LOGBOOK` properties assigned to the types | Not used. They are to be unassigned in openBIS; until then, the forms and the object history show them like any other property (see [section 4](#4-removing-the-lab-205-leftovers)). | Removed from the code; unassign them in openBIS. |
 | The `ILOG_BASE_TYPES` vocabulary and the metadata `baseType = ILOG` on types | No longer created. `baseType = ILOG` points to a type that doesn't exist; such a type counts as having no ancestor and works normally (see [step 3](#right-after-deployment-an-admin-in-ilog) below). | Can be cleaned up in openBIS ([section 4](#4-removing-the-lab-205-leftovers)). |
 | Logbook entry type icon at the start of the description (e.g. `🔥 Bakeout`) | No longer read: the icon comes only from the `icon` metadata, and an emoji at the start of the description stays part of it. A type saved once in the Types page before this was removed has its icon in the metadata already. | Removed from the code. |
-| Components whose `LOCATION` holds the instrument's **code** (e.g. `INSTRUMENT12`) instead of its permId (e.g. `20251028024642022-252`), written by older versions | The component's page still shows the instrument (looked up by code in `SpecificPropertyEditor`). The instrument's page may not list these components (only the first one is added back), the Location column of the object list shows the code, and they aren't recognised as attached when detaching, when blocking them from a second instrument, or when blocking their deletion. Saving the instrument again doesn't fix them. **Settings → Maintenance → Component locations** rewrites them to permIds. | When that check finds nothing left to fix. |
+| Components whose `LOCATION` holds the instrument's **code** (e.g. `INSTRUMENT12`) instead of its permId (e.g. `20251028024642022-252`), written by older versions | The component's page still shows the instrument (looked up by code in `SpecificPropertyEditor`). The instrument's page may not list these components (only the first one is added back), the Location column of the object list shows the code, and they aren't recognised as attached when detaching, when blocking them from a second instrument, or when blocking their deletion. Saving the instrument again doesn't fix them. **Settings → Maintenance → Component locations** rewrites them to permIds. | The check found nothing on Lab 205: the button can be removed. |
 | Images in the `IMAGES` dataset type | Still shown, next to the new `ELN_PREVIEW` dataset type. | When no object relies on `IMAGES` any more. |
 | `ROOM` hardcoded as the only location type | Location types are chosen in Settings → Import Object Types. | Nothing to remove; `ROOM` has to be marked as Location once. |
 | New types got the type whose code equals the category (`INSTRUMENT`, `COMPONENT`) as ancestor | Rule removed. Settings → Default Ancestors chooses it explicitly. | Nothing to remove. |
@@ -101,11 +122,11 @@ What to tell Lab 205's users before the switch:
 
 ### Afterwards
 
-The legacy `ILOG` / `ILOG_LOGBOOK` properties, the `collectionType` fallback and the other Lab 205 leftovers stay for now. They can be removed once Lab 205 runs stably on the new version (see the next section).
+The Lab 205 leftovers are removed as described in the next section. Some of them were already removed in this branch, before the switch (see [Status](#status-december-2026)).
 
 ## 4. Removing the Lab 205 leftovers
 
-Only after the migration, once Lab 205 runs stably on the new version. Each item is its own small commit or branch, started from an up-to-date `master`.
+Each item is its own small commit. The first ones were done in this branch, after the checks below were done on Lab 205 and before the switch (see [Status](#status-december-2026)); the rest can follow on a branch from an up-to-date `master`.
 
 All code that exists only for the migration is marked with the comment `Lab 205 migration only`. Code spanning several lines inside a file that otherwise stays is enclosed between `---- Lab 205 migration only: …` and `---- End of Lab 205 migration only: …` markers. Delete everything from the start marker to the end marker, including both markers. When everything below is removed, `grep -rn "Lab 205 migration only" src` should find nothing. After each removal, run `npx vitest run` and `npm run build`. The build also reports imports that are no longer used.
 
@@ -119,12 +140,18 @@ Each removal takes away something Lab 205's data may still rely on. Check on Lab
    - **Types in the ELN** lists nothing, or the types it lists are deliberately left out of the ELN menus.
 
    After the Maintenance section is removed, none of this can be checked in iLog any more.
+
+   **Done on Lab 205:** in December 2026, the checks were pressed again; Types in the ELN was registered.
 2. **Every Lab 205 type has `category`**, for the `collectionType` fallback. In the openBIS admin UI (Types → Object Types), open each instrument, component and logbook entry type and look at its metadata: it must have `category`, not only `collectionType`. iLog can't show this: "Imported as" in Settings → Import Object Types looks the same for both. Save a type that only has `collectionType` once in iLog's Types page, or set it again in Settings → Import Object Types (logbook entry types only in the Types page).
 
    **Done on Lab 205:** in December 2026, every type was checked in the openBIS admin UI and has the `category` metadata.
 3. **Every logbook entry type has its icon in the metadata**, for the icon fallback: in the openBIS admin UI, the type has the metadata `icon`, or its description doesn't start with an emoji. Otherwise save the type once in iLog's Types page.
+
+   **Done on Lab 205:** in December 2026.
 4. **No object relies on the `IMAGES` dataset type**, for the `IMAGES` handling: in openBIS, search for datasets of type `IMAGES`. If there are any, decide with the lab whether their images may stop showing in iLog (they stay in openBIS), or keep this handling.
 5. **The lab agrees to unassigning `ILOG` and `ILOG_LOGBOOK`**, which deletes their values on existing objects.
+
+   **Done on Lab 205:** in December 2026, with the lab's agreement, `ILOG` and `ILOG_LOGBOOK` were unassigned from Lab 205's types.
 
 ### What to remove
 
@@ -132,7 +159,7 @@ Each removal takes away something Lab 205's data may still rely on. Check on Lab
   - delete the folder [`src/apis/maintenance/`](../src/apis/maintenance/) (`maintenanceAPI.ts`, `useMaintenance.ts`, `lab205LogbookTypes.ts`, `useLab205LogbookTypes.ts`);
   - delete [`Maintenance.tsx`](../src/components/auth/Maintenance.tsx) and [`Lab205LogbookTypes.tsx`](../src/components/auth/Lab205LogbookTypes.tsx);
   - delete the tests [`maintenance.test.ts`](../src/tests/maintenance.test.ts) and [`lab205LogbookTypes.test.ts`](../src/tests/lab205LogbookTypes.test.ts) (17 tests);
-  - in [`settings.tsx`](../src/routes/_auth/settings.tsx), `<Maintenance />` and its import;
+  - in [`settings.tsx`](../src/routes/_auth/settings.tsx), the commented-out `<Maintenance />` and its import;
   - keep [`elnSettings.ts`](../src/apis/eln/elnSettings.ts): Types in the ELN only borrows from it, and the Types page uses it to register types;
   - the read-only lookup of a component's instrument by code, which only matters for the values Component locations fixes:
     - in [`SpecificPropertyEditor.tsx`](../src/components/object/SpecificPropertyEditor.tsx), the marked fallback: `permIdPattern`, `looksLikePermId`, `linkedByCodeQuery` and the `useGetObjectsByCode` import. `linkedData` and `linkedIsLoading` then come from `linkedByPermIdQuery` only;
@@ -153,7 +180,7 @@ Each removal takes away something Lab 205's data may still rely on. Check on Lab
 
 ## 5. Verification of code changes
 
-For every code change above: `npx vitest run`, `npm run build`, then a manual check on ilog-dev against Dev 205.
+For every code change above: `npx vitest run`, `npm run build`, then a manual check on ilog-dev. Dev 205 was out of order, so the checks were done against Lab 205.
 
 **Component locations had nothing to fix on Lab 205.** In December 2026, Dev 205 was out of order, so the Maintenance buttons were first tested on an almost empty test instance, with Lab 205's setup created there by hand. Types in the ELN and Logbook entry types were tested that way and worked as expected. Component locations could not be tested there: the test instance's `LOCATION` is an Object property, and an instrument code entered there could not be stored as text, so no component with an old code value could be created. Finding and rewriting code values is covered only by the unit tests in [`maintenance.test.ts`](../src/tests/maintenance.test.ts), which use a fake openBIS.
 
