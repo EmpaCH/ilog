@@ -7,8 +7,7 @@ import { LocalPropertyTypeVariants } from "../../apis/propertyType/commonPropert
 interface ObjectPropertyEditorsProps {
   state: ObjectCreatorState;
   dispatch?: React.Dispatch<ObjectCreatorActions>;
-  hiddenPropertyCodes?: string[];
-  currentObjectCode?: string;
+  currentObjectPermId?: string;
   onSelectedComponentsChange?: (propertyCode: string, permIds: string[]) => void;
   currentInstrumentPermId?: string;
   currentSamplePermId?: string;
@@ -19,8 +18,7 @@ interface ObjectPropertyEditorsProps {
 export const ObjectPropertyEditor: React.FC<ObjectPropertyEditorsProps> = ({
   state,
   dispatch,
-  hiddenPropertyCodes,
-  currentObjectCode,
+  currentObjectPermId,
   onSelectedComponentsChange,
   currentInstrumentPermId,
   currentSamplePermId,
@@ -65,7 +63,6 @@ export const ObjectPropertyEditor: React.FC<ObjectPropertyEditorsProps> = ({
             {selectedTab === index && (
               <div style={{ marginTop: "1rem"}}>
                 {properties
-                  .filter((property) => !hiddenPropertyCodes?.includes(property.code))
                   .map((property) => (
                     <div
                       key={property.code}
@@ -81,7 +78,7 @@ export const ObjectPropertyEditor: React.FC<ObjectPropertyEditorsProps> = ({
                         onValueChange={(value) => {
                           handleValueChange(property.code, value);
                         }}
-                        currentObjectCode={currentObjectCode}
+                        currentObjectPermId={currentObjectPermId}
                         propertyCode={property.code}
                         onSelectedComponentsChange={(permIds) => {
                           onSelectedComponentsChange?.(property.code, permIds);

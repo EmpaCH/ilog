@@ -6,6 +6,7 @@ import { MessageModal } from "../shared/messageModal";
 import { Column, TypeRow } from "../shared/list.types";
 import { useGetIlogObjectTypes } from "../../apis/type/useGetIlogObjectTypes";
 import { useDeleteObjectType } from "../../apis/type/useDeleteObjectType";
+import { categoryLabels, getTypeCategory } from "../../apis/shared/category";
 
 export const TypeList = () => {
   const navigate = useNavigate();
@@ -18,8 +19,8 @@ export const TypeList = () => {
 
   const onDelete = async (
     permId: openbis.EntityTypePermId | openbis.SamplePermId,
-    code: string,
   ) => {
+    const code = permId.getPermId();
     // Prevent deletion if any other type uses this as its baseType
     const dependents = types.filter((t) => {
       if (t.getCode() === code) return false;
@@ -89,8 +90,8 @@ export const TypeList = () => {
 
   const columns: Column[] = [
     {
-      key: "code",
-      name: "Code",
+      key: "name",
+      name: "Name",
       sorting: true,
       align: "start",
       filterable: true,
@@ -104,7 +105,7 @@ export const TypeList = () => {
     },
     {
       key: "baseType",
-      name: "iLog Type",
+      name: "Category",
       sorting: true,
       align: "start",
       filterable: true,
@@ -119,13 +120,13 @@ export const TypeList = () => {
   ];
 
   const rows: TypeRow[] = types.map((type: openbis.SampleType) => {
-    const metadata = type.getMetaData();
-
     return {
       permId: type.getPermId(),
+      // Hidden: used to open and delete the type
       code: type.getCode(),
+      name: type.getCode(),
       prefix: type.getGeneratedCodePrefix(),
-      baseType: metadata["collectionType"] || "Unknown",
+      baseType: categoryLabels[getTypeCategory(type)] ?? "Unknown",
     };
   });
 
@@ -135,7 +136,8 @@ export const TypeList = () => {
       <List
         columns={columns}
         rows={rows}
-        idColumn="code"
+        idColumn="name"
+        hiddenCode
         navigatePath="/types/creator"
         onDelete={onDelete}
         onEdit={onEdit}

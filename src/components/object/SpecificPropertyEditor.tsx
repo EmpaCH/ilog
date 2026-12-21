@@ -21,40 +21,46 @@ import {
 import { ImagePropertyEditor } from "../widgets/ImagePropertyEditor";
 import { useGetVocabulary } from "../../apis/vocabulary/useGetVocabulary";
 import { useGetObjectByPermId } from "../../apis/object/useGetObjectByPermId";
-import { useGetObject } from "../../apis/object/useGetObject";
+import { useGetObjectsByCode } from "../../apis/object/useGetObject";
 import { useGetAllObjects } from "../../apis/object/useGetAllObjects";
-import { roomObjectTypeCode } from "../../apis/shared/environment";
+import { useGetLocationTypeCodes } from "../../apis/type/useGetLocationTypeCodes";
 import { Editor } from "@monaco-editor/react";
 import { ComponentListPropertyEditor } from "./ComponentListPropertyEditor";
 import { RichTextEditor } from "../shared/RichTextEditor";
 
-// Lets the user pick a single Room object (openBIS type ROOM) as a LOCATION value.
-// Rooms aren't part of iLog's Instrument/Component collections, so they're found
-// the same way ComponentListPropertyEditor finds every object: an instance-wide search.
-const RoomLocationPicker: React.FC<{
+// Lets the user pick a single location object (an object whose type has the Location category,
+// e.g. a room) as a LOCATION value. Locations aren't iLog objects, so they're found the same way
+// ComponentListPropertyEditor finds every object: an instance-wide search.
+const LocationPicker: React.FC<{
   propertyCode: string;
   selectedPermId?: string;
   onSelectionChange: (permId: string) => void;
   isReadOnly?: boolean;
-}> = ({ propertyCode, selectedPermId, onSelectionChange, isReadOnly }) => {
+  hint?: string;
+}> = ({ propertyCode, selectedPermId, onSelectionChange, isReadOnly, hint }) => {
   const allObjectsResult = useGetAllObjects();
-  const rooms = (allObjectsResult.data ?? []).filter(
-    (o) => o.getType().getCode() === roomObjectTypeCode
+  const locationTypeCodes = useGetLocationTypeCodes();
+  const locations = (allObjectsResult.data ?? []).filter(
+    (o) => !!locationTypeCodes.data?.has(o.getType().getCode())
   );
+  const hasNoLocations = allObjectsResult.isSuccess && locations.length === 0;
 
   return (
     <Autocomplete
       aria-label={propertyCode}
-      placeholder="Select a room..."
+      placeholder="Select a location..."
+      description={hasNoLocations
+        ? "No locations available. An admin can mark the types of places (e.g. rooms) as Location on the Settings page."
+        : hint}
       isDisabled={isReadOnly}
-      isLoading={allObjectsResult.isLoading}
+      isLoading={allObjectsResult.isLoading || locationTypeCodes.isLoading}
       selectedKey={selectedPermId || null}
-      defaultItems={rooms}
+      defaultItems={locations}
       onSelectionChange={(key) => onSelectionChange(key ? String(key) : "")}
     >
-      {(room) => (
-        <AutocompleteItem key={room.getPermId().getPermId()}>
-          {room.getProperty("NAME") || room.getCode()}
+      {(location) => (
+        <AutocompleteItem key={location.getPermId().getPermId()}>
+          {location.getProperty("NAME") || location.getCode()}
         </AutocompleteItem>
       )}
     </Autocomplete>
@@ -65,7 +71,7 @@ interface SpecificPropertyEditorProps {
   propertyDefinition: LocalPropertyTypeVariants;
   propertyValue: string;
   onValueChange: (input: string | boolean | Date | string[]) => void;
-  currentObjectCode?: string;
+  currentObjectPermId?: string;
   propertyCode?: string;
   onSelectedComponentsChange?: (permIds: string[]) => void;
   currentInstrumentPermId?: string;
@@ -86,7 +92,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
   propertyValue,
   propertyDefinition,
   onValueChange,
-  currentObjectCode,
+  currentObjectPermId,
   propertyCode,
   onSelectedComponentsChange,
   currentInstrumentPermId,
@@ -94,39 +100,49 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
   isComponent,
   isReadOnly,
 }) => {
+  const locationTypeCodes = useGetLocationTypeCodes();
+
+  // What a component's LOCATION points to (an instrument or a location). Hooks must run on every
+  // render, also when this field is not a component's LOCATION (the same field can be reused for
+  // another object, e.g. when following a link from a component to its instrument), so they are
+  // called here with nothing to load in that case.
+  let linkedPermId: string | undefined;
+  if (propertyCode === "LOCATION" && isComponent) {
+    if (typeof propertyValue === "string" && propertyValue.trim() !== "") {
+      linkedPermId = propertyValue;
+    } else if (Array.isArray(propertyValue) && (propertyValue as any[]).length > 0 && typeof (propertyValue as any[])[0] === "string") {
+      linkedPermId = (propertyValue as any[])[0];
+    }
+  }
+  // Lab 205 migration only (component locations, see docs/lab205-migration.md):
+  // LOCATION should always hold a perm ID, but some existing components were
+  // written with the instrument's CODE instead (a since-fixed bug in the
+  // instrument save flow) - fall back to a code lookup so those still
+  // resolve correctly here without requiring the instrument to be re-saved.
+  const permIdPattern = /^\d+-\d+$/;
+  const looksLikePermId = !!linkedPermId && permIdPattern.test(linkedPermId);
+  const linkedByPermIdQuery = useGetObjectByPermId(looksLikePermId ? linkedPermId : undefined);
+  const linkedByCodeQuery = useGetObjectsByCode(!looksLikePermId && linkedPermId ? linkedPermId : "");
+  // The vocabulary of a controlled vocabulary field, loaded for the same reason
+  const vocabularyRes = useGetVocabulary(
+    propertyDefinition.dataType == "CONTROLLEDVOCABULARY" ? (propertyDefinition as any).vocabulary ?? "" : ""
+  );
+
   if (propertyCode === "LOCATION") {
     if (isComponent) {
-      let linkedPermId: string | undefined;
-
-      if (typeof propertyValue === "string" && propertyValue.trim() !== "") {
-        linkedPermId = propertyValue;
-      } else if (Array.isArray(propertyValue) && (propertyValue as any[]).length > 0 && typeof (propertyValue as any[])[0] === "string") {
-        linkedPermId = (propertyValue as any[])[0];
-      }
-
-      // LOCATION should always hold a perm ID, but some existing components were
-      // written with the instrument's CODE instead (a since-fixed bug in the
-      // instrument save flow) - fall back to a code lookup so those still
-      // resolve correctly here without requiring the instrument to be re-saved.
-      const permIdPattern = /^\d+-\d+$/;
-      const looksLikePermId = !!linkedPermId && permIdPattern.test(linkedPermId);
-
-      const linkedByPermIdQuery = useGetObjectByPermId(looksLikePermId ? linkedPermId : undefined);
-      const linkedByCodeQuery = useGetObject(!looksLikePermId && linkedPermId ? linkedPermId : "");
-
       const linkedData = looksLikePermId ? linkedByPermIdQuery.data ?? undefined : linkedByCodeQuery.data?.[0];
       const linkedIsLoading = looksLikePermId ? linkedByPermIdQuery.isLoading : linkedByCodeQuery.isLoading;
-      const isRoom = linkedData?.getType().getCode() === roomObjectTypeCode;
+      const isLocation = !!linkedData && !!locationTypeCodes.data?.has(linkedData.getType().getCode());
 
       // Still resolving what the current value points to - avoid flashing the
-      // wrong branch (instrument link vs. room picker) while that's unknown.
+      // wrong branch (instrument link vs. location picker) while that's unknown.
       if (linkedPermId && linkedIsLoading) {
         return (
           <Input isDisabled id={propertyDefinition.code} aria-label={propertyDefinition.code} value="Loading..." type="text" />
         );
       }
 
-      if (linkedPermId && !isRoom) {
+      if (linkedPermId && !isLocation) {
         // Attached to an instrument (via the instrument's own component-selection
         // UI) - shown read-only here; detach it from that side, not this field.
         const displayValue = linkedData?.getProperty("NAME") || linkedData?.getCode() || "";
@@ -143,7 +159,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
             {linkedData && (
               <Link
                 to="/objects/creator"
-                search={{ mode: "view", objectcode: linkedData.getCode() } as any}
+                search={{ mode: "view", permid: linkedData.getPermId().getPermId() } as any}
                 className="text-sm text-blue-600 hover:underline whitespace-nowrap"
               >
                 Open
@@ -154,21 +170,22 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
       }
 
       // Not attached to any instrument - the component's own location can be set
-      // directly to a room (never to an instrument, which only happens via the
+      // directly to a location (never to an instrument, which only happens via the
       // instrument's own component-selection UI).
       return (
-        <RoomLocationPicker
+        <LocationPicker
           propertyCode={propertyDefinition.code}
-          selectedPermId={isRoom ? linkedPermId : undefined}
+          hint="Where the component is kept while it isn't attached to an instrument. Attaching it to an instrument sets the location to that instrument."
+          selectedPermId={isLocation ? linkedPermId : undefined}
           onSelectionChange={onValueChange}
           isReadOnly={isReadOnly}
         />
       );
     }
 
-    // Instruments: location is always a room.
+    // Instruments: location is always a location object (e.g. a room).
     return (
-      <RoomLocationPicker
+      <LocationPicker
         propertyCode={propertyDefinition.code}
         selectedPermId={typeof propertyValue === "string" && propertyValue.trim() !== "" ? propertyValue : undefined}
         onSelectionChange={onValueChange}
@@ -220,7 +237,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
         objectSubtypes={propertyDefinition.metadata?.[OBJECT_SUBTYPES_KEY]}
         multivalued={propertyDefinition.multivalued}
         value={propertyValue}
-        currentObjectCode={currentObjectCode}
+        currentObjectPermId={currentObjectPermId}
         onSelectedComponentsChange={onSelectedComponentsChange}
         currentInstrumentPermId={currentInstrumentPermId}
         isReadOnly={isReadOnly}
@@ -289,7 +306,6 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
       />
     );
   } else if (propertyDefinition.dataType == "CONTROLLEDVOCABULARY") {
-    const vocabularyRes = useGetVocabulary(propertyDefinition.vocabulary ?? "");
     if (vocabularyRes?.isLoading) {
       return <>Loading...</>;
     }

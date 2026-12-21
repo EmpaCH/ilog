@@ -12,22 +12,29 @@ import {
 } from "@heroui/react";
 import {
   EMPTY_TYPE_DEFINITION,
-  COMPONENT_SCHEMA,
-  INSTRUMENT_SCHEMA,
+  getCategorySchema,
   iLogGeneralInfoGroup,
 } from "../../apis/shared/common";
 import {
-  componentCollectionID,
-  instrumentCollectionID,
-} from "../../apis/shared/environment";
+  componentCategory,
+  getDefaultAncestor,
+  instrumentCategory,
+  logbookEntryCategory,
+} from "../../apis/shared/category";
 import {
   PropertyTypesSchema,
   ObjectTypeDefinition,
   convertOpenBISSampleTypeToObjectTypeDefinition,
   findAncestors,
   checkValidSubType,
+  findDescendants,
+  hasExistingAncestor,
+  mergeGroupsByName,
+  switchAncestorProperties,
+  prefillCodeForAncestor,
+  inheritDefaultCollection,
 } from "../../apis/type/commonType";
-import { LocalPrimitivePropertyType } from "../../apis/propertyType/commonPropertyType";
+import { LocalPrimitivePropertyType, OBJECT_SUBTYPES_KEY } from "../../apis/propertyType/commonPropertyType";
 import { useGetPropertyTypes } from "../../apis/propertyType/useGetPropertyTypes";
 import { typeCreatorReducer } from "./TypeActions";
 import { GroupedPropertyEditors } from "./GroupedPropertyEditors";
@@ -39,6 +46,7 @@ import openbis from "@openbis/openbis.esm";
 import "../../index.css";
 import { TypeInheritanceChain } from "./TypeInheritanceChain";
 import { MessageModal } from "../shared/messageModal";
+import { CollectionSelect } from "../shared/CollectionSelect";
 import {
   typeCreatorLocalReducer,
   EMPTY_TYPE_CREATOR_LOCAL_DEFINITION,
@@ -76,21 +84,14 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
 
   const getLockedPropertiesSource = () => {
     if ((mode === "edit" || (mode === "view" && isEditMode)) && (!state.schema.baseType || state.schema.baseType === "")) {
-      // In edit mode (or view mode with edit enabled) with no parent - lock base type properties (COMPONENT or INSTRUMENT)
-      return state.schema.collectionType === instrumentCollectionID 
-        ? { propertyTypes: INSTRUMENT_SCHEMA }
-        : { propertyTypes: COMPONENT_SCHEMA };
+      // In edit mode (or view mode with edit enabled) with no parent - lock the base properties of the category
+      return { propertyTypes: getCategorySchema(state.schema.category) };
     }
     
     if (mode === "create" && (!objectBaseType.code || objectBaseType === EMPTY_TYPE_DEFINITION)) {
-      // In create mode with no parent selected - lock default properties based on collection type
-      if (state.schema.collectionType === instrumentCollectionID) {
-        return { propertyTypes: INSTRUMENT_SCHEMA };
-      } else if (state.schema.collectionType === componentCollectionID) {
-        return { propertyTypes: COMPONENT_SCHEMA };
-      }
-      // If no collection type is selected yet, don't lock anything
-      return { propertyTypes: {} };
+      // In create mode with no parent selected - lock the base properties of the category.
+      // If no category is selected yet, nothing is locked.
+      return { propertyTypes: getCategorySchema(state.schema.category) };
     }
     
     return objectBaseType;
@@ -100,7 +101,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
   const lockedPropertyCodes = useMemo(() => {
     return Object.entries(lockedPropertiesSource.propertyTypes)
       .flatMap(([_, assignment]) => assignment.map((el: any) => el.code));
-  }, [lockedPropertiesSource, state.schema.collectionType, objectBaseType]);
+  }, [lockedPropertiesSource, state.schema.category, objectBaseType]);
 
   const lockedGroups = [...new Set([
     ...Object.keys(lockedPropertiesSource.propertyTypes), 
@@ -119,13 +120,50 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
     // The actual filtering is now done by getCurrentFilteredTypes()
   };
 
+  // The type as saved, when editing or viewing one
+  const savedType = mode === "create"
+    ? undefined
+    : objectTypes.find((type) => type.code.toUpperCase() === objectTypeCode.toUpperCase());
+  // An existing type can get an ancestor once; after that it can't be changed or removed
+  const isAncestorLocked = savedType !== undefined && hasExistingAncestor(
+    savedType.baseType,
+    objectTypes.map((type) => type.code)
+  );
+  // Types derived from the edited type can't become its ancestor: that would make a cycle
+  const descendantCodes = useMemo(
+    () => (savedType ? findDescendants(savedType.code, objectTypes) : new Set<string>()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [savedType?.code, allObjectTypesResult.data]
+  );
+
   // Get the current filtered types based on the selected collection type
   const getCurrentFilteredTypes = () => {
-    if (!state.schema.collectionType) return [];
+    if (!state.schema.category) return [];
     return objectTypes.filter((oj) => {
-      const matchesCollection = oj.collectionType && oj.collectionType === state.schema.collectionType;
+      const matchesCollection = oj.category && oj.category === state.schema.category;
       const isNotCurrentType = mode === "create" || oj.code !== state.schema.code;
-      return matchesCollection && isNotCurrentType;
+      return matchesCollection && isNotCurrentType && !descendantCodes.has(oj.code.toUpperCase());
+    });
+  };
+
+  // When editing a type without an ancestor, after one is chosen: keep the type's own properties
+  // and add the ancestor's, instead of replacing them as for a new type
+  const selectAncestorOfExistingType = (newAncestor: ObjectTypeDefinition | undefined) => {
+    const previousAncestor = objectTypes.find((type) => type.code === state.schema.baseType);
+    const savedCodes = new Set(
+      Object.values(savedType?.propertyTypes ?? {}).flat().map((property) => property.code)
+    );
+    const propertyTypes = switchAncestorProperties(
+      state.schema.propertyTypes as PropertyTypesSchema,
+      savedCodes,
+      previousAncestor?.propertyTypes as PropertyTypesSchema | undefined,
+      newAncestor?.propertyTypes as PropertyTypesSchema | undefined,
+    );
+    setObjectBaseType(newAncestor ?? EMPTY_TYPE_DEFINITION);
+    dispatch({
+      type: "SET_ANCESTOR",
+      // Clearing the choice goes back to the saved value (a missing ancestor is kept as it is)
+      payload: { baseType: newAncestor?.code ?? savedType?.baseType ?? "", propertyTypes },
     });
   };
 
@@ -203,8 +241,8 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
       }
     }
 
-    if (objectTypeTemplate.collectionType) {
-      filterObjectTypesByCollection(objectTypeTemplate.collectionType);
+    if (objectTypeTemplate.category) {
+      filterObjectTypesByCollection(objectTypeTemplate.category);
     }
     setInitial(false);
   }
@@ -224,6 +262,23 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
       );
       return;
     }
+    // Object properties set to "Multiple" object types need at least one type selected
+    const missingObjectTypes = Object.values(state.schema.propertyTypes)
+      .flat()
+      .filter((property) =>
+        property.type === "local" &&
+        property.dataType === "OBJECT" &&
+        property.metadata?.[OBJECT_SUBTYPES_KEY] === ""
+      )
+      .map((property) => property.code || "(new property)");
+    if (missingObjectTypes.length > 0) {
+      handleMessage(
+        `Select at least one object type for: ${missingObjectTypes.join(", ")}`,
+        false,
+        true
+      );
+      return;
+    }
     localDispatch({ type: "SET_LOADING", payload: true });
 
     const ancestors = findAncestors(state.schema, objectTypes);
@@ -237,11 +292,11 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
       }
     }
 
-    // Clean schema: remove typeId if not a number from all properties
+    // Clean schema: merge the groups of the same name and remove typeId if not a number from all properties
     const cleanSchema = {
       ...state.schema,
       propertyTypes: Object.fromEntries(
-        Object.entries(state.schema.propertyTypes).map(([group, props]) => [
+        Object.entries(mergeGroupsByName(state.schema.propertyTypes as PropertyTypesSchema)).map(([group, props]) => [
           group,
           props.map((prop: any) => {
             // Create a clean copy without typeId if it's not a number
@@ -265,11 +320,17 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             handleMessage(err.message.split(" (Context:")[0], false, true);
             localDispatch({ type: "SET_LOADING", payload: false });
           },
-          onSuccess: () => {
+          onSuccess: async () => {
             handleMessage("Type updated successfully!", true, true);
-            setTimeout(() => {
-              navigate({ to: "/types" });
-            }, 2000);
+            // Reload the types and rebuild the page from them, so it shows the saved type
+            await Promise.all([allObjectTypesResult.refetch(), allPropertyTypesResult.refetch()]);
+            setInitial(true);
+            localDispatch({ type: "SET_LOADING", payload: false });
+            setIsEditMode(false);
+            if (mode === "edit") {
+              // Opened with "Edit" from the type list: show the normal view page
+              navigate({ to: "/types/creator", search: { mode: "view", objecttypecode: objectTypeCode }, replace: true });
+            }
           },
         }
       );
@@ -286,6 +347,8 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
           onSuccess: () => {
             handleMessage("Type created successfully!", true, true);
             handleClear(2000);
+            // Show the message briefly, then go back to the type list
+            setTimeout(onBack, 2000);
           },
         }
       );
@@ -332,6 +395,26 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
     }
     // Add the property to the schema
     dispatch({ type: "SET_NEW_PROPERTY", payload: { group: propertyGroup, property: newProp } });
+  };
+
+  // After the ancestor changes: take over the ancestor's default collection, unless the user chose
+  // their own, and when creating a type, prefill its code with "ANCESTOR." unless the user wrote their own
+  const applyAncestorDefaults = (newAncestor: ObjectTypeDefinition | undefined) => {
+    const previousAncestor = objectTypes.find((type) => type.code === state.schema.baseType);
+    if (mode === "create") {
+      const code = prefillCodeForAncestor(state.schema.code ?? "", state.schema.baseType ?? "", newAncestor?.code ?? "");
+      if (code !== state.schema.code) {
+        dispatch({ type: "SET_CODE", payload: code });
+      }
+    }
+    const collection = inheritDefaultCollection(
+      state.schema.defaultCollection ?? "",
+      previousAncestor?.defaultCollection ?? "",
+      newAncestor?.defaultCollection ?? "",
+    );
+    if (collection !== (state.schema.defaultCollection ?? "")) {
+      dispatch({ type: "SET_DEFAULT_COLLECTION", payload: collection });
+    }
   };
 
   const handleSelectBaseType = (value: PropertyTypesSchema) => {
@@ -435,40 +518,68 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
           <RadioGroup
             isRequired
             isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
-            label="What is this object type?"
+            label="What is this type's category?"
             orientation="horizontal"
             style={{ textAlign: "left", justifyContent: "flex-start", marginBottom: "15px" }}
-            value={state.schema.collectionType || ""}
+            value={state.schema.category || ""}
             onValueChange={(value) => {
-              dispatch({ type: "SET_COLLECTION_TYPE", payload: value });
-              handleSelectBaseType(value === instrumentCollectionID ? INSTRUMENT_SCHEMA : COMPONENT_SCHEMA);
+              dispatch({ type: "SET_CATEGORY", payload: value });
+              handleSelectBaseType(getCategorySchema(value));
+              if (value === logbookEntryCategory && !state.schema.color) {
+                dispatch({ type: "SET_COLOR", payload: "#788c96" });
+              }
               filterObjectTypesByCollection(value);
-              const newTemplate = objectTypes.find((el) => el.code === value.replace("_COLLECTION", ""));
-              if (newTemplate !== undefined) {
-                setObjectBaseType(newTemplate);
-                dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
+              // A new type starts from the category's default ancestor, set in the Settings, if any.
+              // An ancestor chosen for another category no longer fits and is dropped.
+              if (mode === "create") {
+                const defaultAncestorCode = getDefaultAncestor(allObjectTypesResult.data ?? [], value)?.getCode();
+                const newTemplate = objectTypes.find((el) => el.code === defaultAncestorCode);
+                applyAncestorDefaults(newTemplate);
+                if (newTemplate !== undefined) {
+                  setObjectBaseType(newTemplate);
+                  dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
+                } else {
+                  setObjectBaseType(EMPTY_TYPE_DEFINITION);
+                  dispatch({
+                    type: "SET_BASE_TYPE",
+                    payload: { newBaseType: { ...EMPTY_TYPE_DEFINITION, propertyTypes: getCategorySchema(value) } },
+                  });
+                }
               }
             }}
           >
-            <Radio value={instrumentCollectionID}>Instrument</Radio>
-            <Radio value={componentCollectionID}>Component</Radio>
+            <Radio value={instrumentCategory}>Instrument</Radio>
+            <Radio value={componentCategory}>Component</Radio>
+            <Radio value={logbookEntryCategory}>Logbook entry</Radio>
           </RadioGroup>
 
           <Autocomplete
-            isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
-            label="Does it have a parent?"
+            isReadOnly={(mode === "view" && !isEditMode) || isAncestorLocked}
+            label="Does it have an ancestor?"
             placeholder="Type to search..."
+            description={mode !== "create" && isEditMode && !isAncestorLocked
+              ? "Can be set once: after saving, the ancestor can't be changed or removed."
+              : undefined}
             className="form-field"
             selectedKey={state.schema.baseType || null}
             defaultItems={getCurrentFilteredTypes()}
             onSelectionChange={(selection) => {
               const newTemplate = objectTypes.find((el) => el.code === selection);
+              applyAncestorDefaults(newTemplate);
+              if (mode !== "create") {
+                selectAncestorOfExistingType(newTemplate);
+                return;
+              }
               if (newTemplate !== undefined) {
                 setObjectBaseType(newTemplate);
                 dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: newTemplate } });
               } else {
                 setObjectBaseType(EMPTY_TYPE_DEFINITION);
-                dispatch({ type: "SET_BASE_TYPE", payload: { newBaseType: EMPTY_TYPE_DEFINITION } });
+                // Without an ancestor, a new type starts from the base properties of its category
+                dispatch({
+                  type: "SET_BASE_TYPE",
+                  payload: { newBaseType: { ...EMPTY_TYPE_DEFINITION, propertyTypes: getCategorySchema(state.schema.category) } },
+                });
               }
             }}
           >
@@ -487,6 +598,9 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
             id="code"
             label="Code"
+            description={mode === "create" && state.schema.baseType
+              ? "Prefilled with the ancestor's code as a prefix. Editable."
+              : undefined}
             type="text"
             className="form-field"
             value={state.schema.code ?? ""}
@@ -527,7 +641,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             id="prefix"
             isReadOnly={mode === "edit" || (mode === "view" && !isEditMode)}
             label="Prefix"
-            placeholder="If left empty then the code's first 4 characters will be used as a prefix."
+            placeholder="If left empty, the first 4 characters of the new type's code (after its last dot) are used as a prefix."
             type="text"
             className="form-field"
             value={state.schema.generatedCodePrefix ?? ""}
@@ -545,6 +659,44 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
               dispatch({ type: "SET_DESCRIPTION", payload: value })
             }
           />
+          <CollectionSelect
+            isReadOnly={mode === "view" && !isEditMode}
+            label="Default collection"
+            description="Optional. Preselected when creating objects of this type. Can be changed per object."
+            value={state.schema.defaultCollection ?? ""}
+            onChange={(value) =>
+              dispatch({ type: "SET_DEFAULT_COLLECTION", payload: value })
+            }
+          />
+          {state.schema.category === logbookEntryCategory && (
+            <div className="flex gap-4">
+              <Input
+                id="icon"
+                isReadOnly={mode === "view" && !isEditMode}
+                label="Icon"
+                placeholder="e.g. 🔥"
+                description='Optional. Shown in front of the type code in the UI.'
+                maxLength={8}
+                className="form-field"
+                value={state.schema.icon ?? ""}
+                onValueChange={(value) =>
+                  dispatch({ type: "SET_ICON", payload: value.trim() })
+                }
+              />
+              <Input
+                id="color"
+                isReadOnly={mode === "view" && !isEditMode}
+                label="Color"
+                description="Highlights entries of this type in the logbook."
+                type="color"
+                className="form-field"
+                value={state.schema.color ?? ""}
+                onValueChange={(value) =>
+                  dispatch({ type: "SET_COLOR", payload: value })
+                }
+              />
+            </div>
+          )}
           <Divider className="my-4" />
 
           <GroupedPropertyEditors
@@ -552,7 +704,7 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
             lockedPropertyCodes={lockedPropertyCodes}
             onEvent={handlePropertyEditorEvents}
             lockedGroups={lockedGroups}
-            isViewOnly={mode === "view" || !isEditMode}
+            isViewOnly={!isEditMode}
             isEditMode={mode === "create" || mode === "edit" || (mode === "view" && isEditMode)}
           />
 
@@ -591,10 +743,16 @@ export const ObjectTypeCreator: React.FC<TypeCreatorProps> = ({
                       // revert to saved schema when cancelling edits
                       if (savedSchema) {
                         dispatch({ type: "SET_OBJECT_TYPE_TEMPLATE", payload: { objecttypetemplate: savedSchema } });
+                        // An ancestor chosen while editing no longer locks properties
+                        setObjectBaseType(
+                          objectTypes.find((type) => type.code === savedSchema.baseType) ?? EMPTY_TYPE_DEFINITION
+                        );
                       }
                       setIsEditMode(false);
                     } else if (mode === "edit") {
-                      window.location.reload();
+                      // Load the saved type again from the cached query data, without reloading the page
+                      setObjectBaseType(EMPTY_TYPE_DEFINITION);
+                      setInitial(true);
                     } else {
                       handleClear(0);
                     }

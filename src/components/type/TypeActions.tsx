@@ -1,5 +1,5 @@
 import { PropertyType } from "../../apis/propertyType/commonPropertyType";
-import { PropertyTypesSchema, ObjectTypeDefinition } from "../../apis/type/commonType";
+import { PropertyTypesSchema, ObjectTypeDefinition, uniqueGroupKey } from "../../apis/type/commonType";
 import { produce } from "immer";
 import { EMPTY_TYPE_DEFINITION } from "../../apis/shared/common";
 
@@ -7,8 +7,13 @@ export type TypeCreatorActions =
   | { type: "SET_PREFIX"; payload: string }
   | { type: "SET_CODE"; payload: string }
   | { type: "SET_DESCRIPTION"; payload: string }
-  | { type: "SET_COLLECTION_TYPE"; payload: string }
+  | { type: "SET_CATEGORY"; payload: string }
+  | { type: "SET_DEFAULT_COLLECTION"; payload: string }
+  | { type: "SET_COLOR"; payload: string }
+  | { type: "SET_ICON"; payload: string }
   | { type: "SET_BASE_TYPE"; payload: { newBaseType: ObjectTypeDefinition } }
+  // Set the ancestor of an existing type, with its properties merged in by the caller
+  | { type: "SET_ANCESTOR"; payload: { baseType: string; propertyTypes: PropertyTypesSchema } }
   | {
       type: "SET_NEW_PROPERTY";
       payload: { property: PropertyType; group: string };
@@ -58,13 +63,26 @@ export const typeCreatorReducer =  (state: TypeCreatorState, action: TypeCreator
       case "SET_DESCRIPTION":
         draft.schema.description = action.payload;
         break;
-      case "SET_COLLECTION_TYPE":
-        draft.schema.collectionType = action.payload;
+      case "SET_CATEGORY":
+        draft.schema.category = action.payload;
+        break;
+      case "SET_DEFAULT_COLLECTION":
+        draft.schema.defaultCollection = action.payload;
+        break;
+      case "SET_COLOR":
+        draft.schema.color = action.payload;
+        break;
+      case "SET_ICON":
+        draft.schema.icon = action.payload;
         break;
       case "SET_BASE_TYPE":
         draft.schema.baseType = action.payload.newBaseType.code;
         // extend current propertyTypes with base types
         draft.schema.propertyTypes = action.payload.newBaseType.propertyTypes;
+        break;
+      case "SET_ANCESTOR":
+        draft.schema.baseType = action.payload.baseType;
+        draft.schema.propertyTypes = action.payload.propertyTypes;
         break;
       case "SET_OBJECT_TYPE_TEMPLATE":
         draft.schema = action.payload.objecttypetemplate;
@@ -103,31 +121,18 @@ export const typeCreatorReducer =  (state: TypeCreatorState, action: TypeCreator
             // No-op if the group name is unchanged
             break;
           }
-          const propertyTypes = draft.schema.propertyTypes;
-          // If the new group already exists, merge properties and deduplicate by code
-          if (propertyTypes[newGroup]) {
-            const merged = [
-              ...propertyTypes[newGroup],
-              ...propertyTypes[oldGroup]
-            ];
-            // Deduplicate by property code
-            const seen = new Set<string>();
-            propertyTypes[newGroup] = merged.filter((p) => {
-              if (seen.has(p.code)) return false;
-              seen.add(p.code);
-              return true;
-            });
-          } else {
-            propertyTypes[newGroup] = propertyTypes[oldGroup];
-          }
-          delete propertyTypes[oldGroup];
-          // Rebuild propertyTypes to preserve order, replacing oldGroup with newGroup in the same position
-          const groupOrder = Object.keys(propertyTypes);
-          // Use a loose accumulator type so we can assign either kind of schema
-          draft.schema.propertyTypes = groupOrder.reduce((acc: any, key: string) => {
-            acc[key] = propertyTypes[key];
-            return acc;
-          }, {});
+          // A group renamed to the name of another group stays a group of its own until the type
+          // is saved, where groups of the same name are merged (see mergeGroupsByName)
+          const newKey = uniqueGroupKey(
+            newGroup,
+            Object.keys(draft.schema.propertyTypes).filter((key) => key !== oldGroup)
+          );
+          // Rebuild the groups to keep their order, with the renamed group in its place
+          draft.schema.propertyTypes = Object.fromEntries(
+            Object.entries(draft.schema.propertyTypes).map(([key, properties]) =>
+              key === oldGroup ? [newKey, properties] : [key, properties]
+            )
+          );
         }
         break;        
       case "SET_NEW_PROPERTY":

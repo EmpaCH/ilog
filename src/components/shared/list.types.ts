@@ -15,6 +15,7 @@ export interface Row {
 export interface TypeRow {
   permId: openbis.EntityTypePermId;
   code: string;
+  name: string;
   prefix: string;
   baseType: string;
 };
