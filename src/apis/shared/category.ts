@@ -74,8 +74,10 @@ export function getTypeCategory(type: openbis.SampleType | null | undefined): st
 }
 
 // Properties iLog relies on for categories that can be set on types created outside iLog:
-// components are linked to an instrument via LOCATION
+// components are linked to an instrument via LOCATION, and instruments and components record
+// where they are in it
 const requiredProperties: Record<string, string[]> = {
+  [instrumentCategory]: ["LOCATION"],
   [componentCategory]: ["LOCATION"],
 };
 

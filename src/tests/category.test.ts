@@ -71,8 +71,23 @@ describe("getMissingRequiredProperties", () => {
     ).toEqual([]);
   });
 
+  test("reports an instrument type without LOCATION", () => {
+    expect(getMissingRequiredProperties(fakeType({ category: instrumentCategory }, ["NAME"]))).toEqual([
+      "LOCATION",
+    ]);
+    expect(
+      getMissingRequiredProperties(fakeType({ category: instrumentCategory }, ["NAME", "LOCATION"]))
+    ).toEqual([]);
+  });
+
+  test("reports a legacy instrument type without LOCATION", () => {
+    expect(getMissingRequiredProperties(fakeType({ collectionType: "INSTRUMENT_COLLECTION" }))).toEqual([
+      "LOCATION",
+    ]);
+  });
+
   test("requires nothing for other categories and non-iLog types", () => {
-    expect(getMissingRequiredProperties(fakeType({ category: instrumentCategory }))).toEqual([]);
+    expect(getMissingRequiredProperties(fakeType({ category: logbookEntryCategory }))).toEqual([]);
     expect(getMissingRequiredProperties(fakeType({ category: locationCategory }))).toEqual([]);
     expect(getMissingRequiredProperties(fakeType({}))).toEqual([]);
   });

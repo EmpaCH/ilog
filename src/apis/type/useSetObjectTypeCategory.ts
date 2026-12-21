@@ -2,10 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 import { AuthContext } from "../../context/auth/authContext";
 import { removeObjectTypeFromIlog, setObjectTypeCategory } from "./typeAPI";
-import { ALL_OBJECT_TYPES_QUERY_PREFIX } from "./useGetAllObjectTypes";
-import { ILOG_OBJECT_TYPES_QUERY_PREFIX } from "./useGetIlogObjectTypes";
-import { LOGBOOK_ENTRY_TYPES_QUERY_PREFIX } from "../logbook/useGetLogbookEntryTypes";
-import { LOCATION_TYPES_QUERY_PREFIX } from "./useGetLocationTypeCodes";
+import { invalidateTypeCategoryQueries } from "./invalidateTypeCategoryQueries";
 import { locationCategory } from "../shared/category";
 import { checkLocationPropertyType, updateLocationTypeCodes } from "./locationTypes";
 
@@ -31,18 +28,25 @@ export const useSetObjectTypeCategory = () => {
         if (locationProblem) {
           throw new Error(locationProblem);
         }
+        // Go on with the other types when one fails (e.g. LOCATION couldn't be added to it), and
+        // report all failures at the end
+        const errors: string[] = [];
         for (const code of codes) {
-          await setObjectTypeCategory(apiFacade, code, category);
+          try {
+            await setObjectTypeCategory(apiFacade, code, category);
+          } catch (error) {
+            errors.push(error instanceof Error ? error.message : String(error));
+          }
         }
         await updateLocationTypeCodes(apiFacade, { remove: codes });
+        if (errors.length > 0) {
+          throw new Error(errors.join(" "));
+        }
       }
     },
     onSettled: () => {
       // Also after an error: some of the types may have been changed before it happened
-      queryClient.invalidateQueries({ queryKey: [ALL_OBJECT_TYPES_QUERY_PREFIX] });
-      queryClient.invalidateQueries({ queryKey: [ILOG_OBJECT_TYPES_QUERY_PREFIX] });
-      queryClient.invalidateQueries({ queryKey: [LOGBOOK_ENTRY_TYPES_QUERY_PREFIX] });
-      queryClient.invalidateQueries({ queryKey: [LOCATION_TYPES_QUERY_PREFIX] });
+      invalidateTypeCategoryQueries(queryClient);
     },
   });
 };

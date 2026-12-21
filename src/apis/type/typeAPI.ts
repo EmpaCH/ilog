@@ -400,8 +400,18 @@ export async function setObjectTypeCategory(
   props.setExecuteInOrder(true);
   await api.executeOperations([new openbis.UpdateSampleTypesOperation([update])], props);
 
-  // Instruments and components have a location
+  // Instruments and components have a location. The category is already set at this point, so a
+  // failure here leaves the type in its category without LOCATION: say so, and how to fix it.
   if (category === instrumentCategory || category === componentCategory) {
-    await ensureLocationAssigned(api, sampleType);
+    try {
+      await ensureLocationAssigned(api, sampleType);
+    } catch (error) {
+      const label = category === instrumentCategory ? "Instrument" : "Component";
+      throw new Error(
+        `The type ${sampleType.getCode()} was set as ${label}, but the LOCATION property could not ` +
+        `be added to it: ${error instanceof Error ? error.message : String(error)}. ` +
+        `It is listed as missing LOCATION until the property is added.`
+      );
+    }
   }
 }

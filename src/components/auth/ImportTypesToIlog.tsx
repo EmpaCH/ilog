@@ -121,7 +121,7 @@ export const ImportTypesToIlog: React.FC = () => {
       )}
       {categoryMutation.isError && (
         <p className="text-sm text-left mb-4 text-red-500">
-          Failed to set the category: {categoryMutation.error.message}
+          Setting the category ran into a problem: {categoryMutation.error.message}
         </p>
       )}
       {typesMissingProperties.length > 0 && (
@@ -134,9 +134,18 @@ export const ImportTypesToIlog: React.FC = () => {
               </li>
             ))}
           </ul>
+          {typesMissingProperties.some(({ type }) => getTypeCategory(type) === componentCategory) && (
+            <p>Without LOCATION, components can't be attached to an instrument and have no location.</p>
+          )}
+          {typesMissingProperties.some(({ type }) => getTypeCategory(type) === instrumentCategory) && (
+            <p>Without LOCATION, the location of instruments can't be recorded.</p>
+          )}
+          <br/>
           <p>
-            Without LOCATION, components cannot be added to an instrument.
-            Add the property to the type on the Types page or in the openBIS admin UI.
+            To add the LOCATION property, remove the type from iLog here and set it again as Instrument or Component,
+            or add the property to the type on the Types page or in the openBIS admin UI.
+            (Then, if it was a default ancestor, choose it again in Default Ancestors)
+            
           </p>
         </div>
       )}
