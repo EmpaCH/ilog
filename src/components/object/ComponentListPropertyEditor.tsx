@@ -164,7 +164,6 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
       // Apply only ilog filter
       if (onlyIlog) {
         filteredData = filteredData.filter(
-          // (s) => s.getType().getMetaData()?.["ilog"] === "true"
           (s) => getSampleCategory(s) === componentCategory
             || getSampleCategory(s) === instrumentCategory
         );
