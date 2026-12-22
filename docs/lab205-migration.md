@@ -16,15 +16,14 @@ Dev 205 was very slow, so there was no rehearsal on it: the migration steps were
 - Section 4, [Before removing anything](#before-removing-anything): all five checks. `ILOG` and `ILOG_LOGBOOK` were unassigned from Lab 205's types.
 - Removed before the merge (see [What to remove](#what-to-remove)): the hiding of `ILOG` / `ILOG_LOGBOOK`, the `collectionType` fallback, and reading the icon from the start of the description. Checked on ilog-dev against Lab 205 before the merge: no form or object history shows `ILOG` / `ILOG_LOGBOOK`, logbook entry types show their icons, and all types and their objects are listed.
 - The Settings → Maintenance section is no longer shown.
-- After the merge, ilog.empa.ch looked good in a first check.
+- After the merge, the full [Check](#check) was done on ilog.empa.ch, as an admin and as a normal user, and everything worked as expected.
 - openBIS cleanup: the `ILOG`, `ILOG_LOGBOOK` and `ILOG_BASE_TYPES` property types, the `ILOG_BASE_TYPES` vocabulary and the metadata `baseType = ILOG` and `ilog = true` were removed in the openBIS admin UI. A search of Lab 205 afterwards found no property type or vocabulary with ILOG in its code, no such property assigned, and no `baseType = ILOG`, `collectionType` or ilog metadata key on object, collection or dataset types.
 - Check 4: Lab 205 has no dataset of type `IMAGES` (all datasets were counted by type, and the counts added up), so iLog no longer shows `IMAGES` datasets as images.
 
 A rollback to the old version is no longer useful: Lab 205's data has been changed for the new version (see [Rollback limitation](#before-the-switch), step 7, and the unassigned `ILOG_LOGBOOK`). Problems are fixed forward on `master`.
 
 **Still to do:**
-1. Go through [Check](#check) on ilog.empa.ch, as an admin and as a normal user, if not done fully yet.
-2. Remove the Settings → Maintenance code ([What to remove](#what-to-remove)). `<Maintenance />` and its import are commented out in `settings.tsx`.
+1. Remove the Settings → Maintenance code ([What to remove](#what-to-remove)). `<Maintenance />` and its import are commented out in `settings.tsx`.
 
 ## 1. What the new version does with Lab 205's old setup
 
