@@ -13,18 +13,18 @@ Dev 205 was very slow, so there was no rehearsal on it: the migration steps were
 **Done on Lab 205:**
 - [Before the switch](#before-the-switch), steps 1 to 4: numbers noted, logbook entry types checked and fixed, `LOCATION` and `ELN_PREVIEW` checked. Step 5 (rehearsal on Dev 205) was skipped.
 - [Right after deployment](#right-after-deployment-an-admin-in-ilog), steps 1 to 3, from ilog-dev. Component locations found nothing to fix ([section 5](#5-verification-of-code-changes)); Types in the ELN was registered.
-- Section 4, [Before removing anything](#before-removing-anything): checks 1, 2, 3 and 5. `ILOG` and `ILOG_LOGBOOK` were unassigned from Lab 205's types.
+- Section 4, [Before removing anything](#before-removing-anything): all five checks. `ILOG` and `ILOG_LOGBOOK` were unassigned from Lab 205's types.
 - Removed before the merge (see [What to remove](#what-to-remove)): the hiding of `ILOG` / `ILOG_LOGBOOK`, the `collectionType` fallback, and reading the icon from the start of the description. Checked on ilog-dev against Lab 205 before the merge: no form or object history shows `ILOG` / `ILOG_LOGBOOK`, logbook entry types show their icons, and all types and their objects are listed.
 - The Settings → Maintenance section is no longer shown.
 - After the merge, ilog.empa.ch looked good in a first check.
+- Check 4: Lab 205 has no dataset of type `IMAGES` (all datasets were counted by type, and the counts added up), so iLog no longer shows `IMAGES` datasets as images.
 
 A rollback to the old version is no longer useful: Lab 205's data has been changed for the new version (see [Rollback limitation](#before-the-switch), step 7, and the unassigned `ILOG_LOGBOOK`). Problems are fixed forward on `master`.
 
 **Still to do:**
 1. Go through [Check](#check) on ilog.empa.ch, as an admin and as a normal user, if not done fully yet.
 2. Remove the Settings → Maintenance code ([What to remove](#what-to-remove)). `<Maintenance />` and its import are commented out in `settings.tsx`.
-3. Check 4: search openBIS for datasets of type `IMAGES`, then decide about the `IMAGES` handling.
-4. In openBIS, if nothing else uses them: delete the `ILOG`, `ILOG_LOGBOOK` and `ILOG_BASE_TYPES` property types and then the `ILOG_BASE_TYPES` vocabulary, and remove the metadata `baseType = ILOG` and `ilog = true` from the types that have them.
+3. In openBIS, if nothing else uses them: delete the `ILOG`, `ILOG_LOGBOOK` and `ILOG_BASE_TYPES` property types and then the `ILOG_BASE_TYPES` vocabulary, and remove the metadata `baseType = ILOG` and `ilog = true` from the types that have them.
 
 ## 1. What the new version does with Lab 205's old setup
 
@@ -38,7 +38,7 @@ A rollback to the old version is no longer useful: Lab 205's data has been chang
 | The metadata `ilog = true` on types, the marker of iLog types in versions before the September 2026 pilot | Not read: those versions replaced it with `collectionType`, which is now replaced by `category`. Types that still have it are not affected. | Can be cleaned up in openBIS ([section 4](#4-removing-the-lab-205-leftovers)). |
 | Logbook entry type icon at the start of the description (e.g. `🔥 Bakeout`) | No longer read: the icon comes only from the `icon` metadata, and an emoji at the start of the description stays part of it. A type saved once in the Types page before this was removed has its icon in the metadata already. | Removed from the code. |
 | Components whose `LOCATION` holds the instrument's **code** (e.g. `INSTRUMENT12`) instead of its permId (e.g. `20251028024642022-252`), written by older versions | The component's page still shows the instrument (looked up by code in `SpecificPropertyEditor`). The instrument's page may not list these components (only the first one is added back), the Location column of the object list shows the code, and they aren't recognised as attached when detaching, when blocking them from a second instrument, or when blocking their deletion. Saving the instrument again doesn't fix them. **Settings → Maintenance → Component locations** rewrites them to permIds. | The check found nothing on Lab 205: the button can be removed. |
-| Images in the `IMAGES` dataset type | Still shown, next to the new `ELN_PREVIEW` dataset type. | When no object relies on `IMAGES` any more. |
+| Images in the `IMAGES` dataset type | No longer shown: iLog only shows `ELN_PREVIEW` datasets as images. Lab 205 has no `IMAGES` datasets. | Removed from the code. |
 | `ROOM` hardcoded as the only location type | Location types are chosen in Settings → Import Object Types. | Nothing to remove; `ROOM` has to be marked as Location once. |
 | New types got the type whose code equals the category (`INSTRUMENT`, `COMPONENT`) as ancestor | Rule removed. Settings → Default Ancestors chooses it explicitly. | Nothing to remove. |
 | Types created by the old version may not be registered in the ELN menus | Settings → Maintenance → Types in the ELN registers, once, all iLog types that lack an ELN entry. | The button, with the rest of Settings → Maintenance, once its check lists nothing. |
@@ -151,6 +151,8 @@ Each removal takes away something Lab 205's data may still rely on. Check on Lab
 
    **Done on Lab 205:** in December 2026.
 4. **No object relies on the `IMAGES` dataset type**, for the `IMAGES` handling: in openBIS, search for datasets of type `IMAGES`. If there are any, decide with the lab whether their images may stop showing in iLog (they stay in openBIS), or keep this handling.
+
+   **Done on Lab 205:** in December 2026, all datasets were counted by type: none is of type `IMAGES`, and the number counted matched the number openBIS reports.
 5. **The lab agrees to unassigning `ILOG` and `ILOG_LOGBOOK`**, which deletes their values on existing objects.
 
    **Done on Lab 205:** in December 2026, with the lab's agreement, `ILOG` and `ILOG_LOGBOOK` were unassigned from Lab 205's types.
@@ -181,7 +183,7 @@ Each removal takes away something Lab 205's data may still rely on. Check on Lab
   - remove the metadata `baseType = ILOG` and `ilog = true` from the types that have them (Types → Object Types → the type's metadata). iLog reads neither.
 - **The `collectionType` fallback** (`legacyCategoryMetadataKey` and `legacyCategories` in [`category.ts`](../src/apis/shared/category.ts)): **removed**, together with the code that deleted the old key when a type was saved. The Logbook entry types (Lab 205) button was changed with it: a type with only `collectionType` now counts as having no category, and the button gives it `category = LOGBOOK_ENTRY`. A Lab 205 type that still had only `collectionType` is no longer an iLog type: it disappears from iLog's lists, and its objects from the object list and the logbook. Nothing is deleted. To bring it back, add the metadata `category` (`INSTRUMENT`, `COMPONENT` or `LOGBOOK_ENTRY`) to the type in the openBIS admin UI, or set it again as Instrument or Component in Settings → Import Object Types.
 - **Reading the logbook type icon from the start of the description** (`legacyLeadingIconPattern` in `commonType.ts`): **removed**. A logbook entry type whose description still starts with an emoji now shows no icon, and the emoji appears in its description. To fix one, edit the type in the Types page: choose the icon, remove the emoji from the description, and save.
-- **The `IMAGES` dataset type handling** in image display ([`ImageDatasetEditor.tsx`](../src/components/widgets/ImageDatasetEditor.tsx)), once no object relies on it (check 4 above).
+- **The `IMAGES` dataset type handling** in image display ([`ImageDatasetEditor.tsx`](../src/components/widgets/ImageDatasetEditor.tsx)): **removed**. The image field shows only `ELN_PREVIEW` datasets (check 4 above).
 
 ## 5. Verification of code changes
 
