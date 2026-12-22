@@ -176,7 +176,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
       return (
         <LocationPicker
           propertyCode={propertyDefinition.code}
-          hint="Where the component is kept while it isn't attached to an instrument. Attaching it to an instrument sets the location to that instrument."
+          hint="Where the component is kept while it isn't attached to an instrument."
           selectedPermId={isLocation ? linkedPermId : undefined}
           onSelectionChange={onValueChange}
           isReadOnly={isReadOnly}
