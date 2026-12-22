@@ -129,7 +129,7 @@ export async function ensureLocationAssigned(
 /**
  * Whether an object can be picked as a location: its type is in the Location types list and is not
  * an iLog type. The list is the LOCATION property's object_subtypes, which a lab may have filled
- * before using iLog, e.g. with instrument types as well (as on Lab 205). An instrument is never
+ * before using iLog, e.g. with instrument types as well. An instrument is never
  * picked as a location: a component gets one only by being attached to it, from the instrument.
  * @param object - The object, fetched with its type.
  * @param locationTypeCodes - The Location types, or undefined while they are loading.

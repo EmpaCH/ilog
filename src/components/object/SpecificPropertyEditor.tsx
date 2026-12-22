@@ -21,7 +21,6 @@ import {
 import { ImagePropertyEditor } from "../widgets/ImagePropertyEditor";
 import { useGetVocabulary } from "../../apis/vocabulary/useGetVocabulary";
 import { useGetObjectByPermId } from "../../apis/object/useGetObjectByPermId";
-import { useGetObjectsByCode } from "../../apis/object/useGetObject";
 import { useGetAllObjects } from "../../apis/object/useGetAllObjects";
 import { useGetLocationTypeCodes } from "../../apis/type/useGetLocationTypeCodes";
 import { isLocationObject } from "../../apis/type/locationTypes";
@@ -115,15 +114,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
       linkedPermId = (propertyValue as any[])[0];
     }
   }
-  // Lab 205 migration only (component locations, see docs/lab205-migration.md):
-  // LOCATION should always hold a perm ID, but some existing components were
-  // written with the instrument's CODE instead (a since-fixed bug in the
-  // instrument save flow) - fall back to a code lookup so those still
-  // resolve correctly here without requiring the instrument to be re-saved.
-  const permIdPattern = /^\d+-\d+$/;
-  const looksLikePermId = !!linkedPermId && permIdPattern.test(linkedPermId);
-  const linkedByPermIdQuery = useGetObjectByPermId(looksLikePermId ? linkedPermId : undefined);
-  const linkedByCodeQuery = useGetObjectsByCode(!looksLikePermId && linkedPermId ? linkedPermId : "");
+  const linkedByPermIdQuery = useGetObjectByPermId(linkedPermId);
   // The vocabulary of a controlled vocabulary field, loaded for the same reason
   const vocabularyRes = useGetVocabulary(
     propertyDefinition.dataType == "CONTROLLEDVOCABULARY" ? (propertyDefinition as any).vocabulary ?? "" : ""
@@ -131,8 +122,8 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
 
   if (propertyCode === "LOCATION") {
     if (isComponent) {
-      const linkedData = looksLikePermId ? linkedByPermIdQuery.data ?? undefined : linkedByCodeQuery.data?.[0];
-      const linkedIsLoading = looksLikePermId ? linkedByPermIdQuery.isLoading : linkedByCodeQuery.isLoading;
+      const linkedData = linkedByPermIdQuery.data ?? undefined;
+      const linkedIsLoading = linkedByPermIdQuery.isLoading;
       const isLocation = !!linkedData && isLocationObject(linkedData, locationTypeCodes.data);
 
       // Still resolving what the current value points to - avoid flashing the

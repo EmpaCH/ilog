@@ -19,6 +19,6 @@ patches:
 
 # Prefer the images transformer so CI can "edit set image" here
 images:
-- digest: sha256:3007bba3e8fb89e3876f767baa135ecf39b83a7626dda39f4025657dc46822f5
+- digest: sha256:3182ec25400f12f8fb99b4b9a5c90d0b36a502f1644ae053b6b144eb4ae234d9
   name: gitlab-registry.empa.ch/openbis-tools/ilog
   newName: gitlab-registry.empa.ch/openbis-tools/ilog

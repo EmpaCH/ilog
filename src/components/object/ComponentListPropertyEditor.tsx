@@ -19,6 +19,7 @@ import {
   Textarea,
 } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
+import { orderComponentRows } from "./componentListOrder";
 import ChevronDownIcon from "@mui/icons-material/ExpandMore";
 import SearchIcon from "@mui/icons-material/Search";
 import openbis from "@openbis/openbis.esm";
@@ -224,6 +225,37 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
     });
   }, [missingObjectQuery.data]);
 
+  // A component's LOCATION can now point at either an instrument (attached) or a
+  // location such as a room (just parked there) - only the former should count as "in use" below.
+  // Instrument permId -> display name, to say which instrument a component is attached to.
+  const instrumentNames = useMemo(() => {
+    if (getObjectsResult.status !== "success") return new Map<string, string>();
+    return new Map(
+      getObjectsResult.data
+        .filter((o) => getSampleCategory(o) === instrumentCategory)
+        .map((o) => [o.getPermId().getPermId(), o.getProperty("NAME") || o.getCode()])
+    );
+  }, [getObjectsResult.status, getObjectsResult.data]);
+
+  // PermIds of components already assigned to a different instrument.
+  // These rows are shown but not selectable in edit mode.
+  const disabledPermIds = useMemo(() => {
+    if (isReadOnly || usedForLogentry) return new Set<string>();
+    return new Set(
+      allComponents
+        .filter((c) => {
+          const location = c.getProperty("LOCATION");
+          if (!location || location === "" || location === "-") return false;
+          // A location (e.g. a room) isn't an instrument attachment - still free to attach.
+          if (!instrumentNames.has(location)) return false;
+          // If creating a new instrument (no permId yet), any assigned component is disabled.
+          // If editing, only disable if assigned to a DIFFERENT instrument.
+          return !currentInstrumentPermId || location !== currentInstrumentPermId;
+        })
+        .map((c) => c.getPermId().getPermId())
+    );
+  }, [allComponents, currentInstrumentPermId, isReadOnly, usedForLogentry, instrumentNames]);
+
   useMemo(() => {
     if (allComponents.length === 0) return;
     let filteredComponents = [...allComponents];
@@ -253,18 +285,13 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
           selectedTypes.includes(component.getType().getCode())
         );
       }
-      // Pin selected items to the top so they are always visible
-      if (selectedKeys !== "all") {
-        const selectedSet = new Set(Array.from(selectedKeys).map(k => k.valueOf() as string));
-        if (selectedSet.size > 0) {
-          const sel = filteredComponents.filter(c => selectedSet.has(c.getPermId().getPermId()));
-          const unsel = filteredComponents.filter(c => !selectedSet.has(c.getPermId().getPermId()));
-          filteredComponents = [...sel, ...unsel];
-        }
-      }
     }
-    setComponents(filteredComponents);
-  }, [codeFilter, typeFilter, objectType, componentTypes, allComponents, isReadOnly, value, selectedKeys]);
+    // Selected first, then available, then attached to another instrument, each sorted by the column
+    const selectedSet = selectedKeys === "all"
+      ? new Set(filteredComponents.map((c) => c.getPermId().getPermId()))
+      : new Set(Array.from(selectedKeys).map((k) => k.valueOf() as string));
+    setComponents(orderComponentRows(filteredComponents, sortDescriptor, selectedSet, disabledPermIds));
+  }, [codeFilter, typeFilter, objectType, componentTypes, allComponents, isReadOnly, value, selectedKeys, sortDescriptor, disabledPermIds]);
 
   const selectedPermIds = useMemo(() => {
     return getSelectedPermIds();
@@ -337,75 +364,9 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
     }
   }, [value, components, missingObjectQuery.data, allComponents]);
 
-  // A component's LOCATION can now point at either an instrument (attached) or a
-  // location such as a room (just parked there) - only the former should count as "in use" below.
-  // Instrument permId -> display name, to say which instrument a component is attached to.
-  const instrumentNames = useMemo(() => {
-    if (getObjectsResult.status !== "success") return new Map<string, string>();
-    return new Map(
-      getObjectsResult.data
-        .filter((o) => getSampleCategory(o) === instrumentCategory)
-        .map((o) => [o.getPermId().getPermId(), o.getProperty("NAME") || o.getCode()])
-    );
-  }, [getObjectsResult.status, getObjectsResult.data]);
-
-  // PermIds of components already assigned to a different instrument.
-  // These rows are shown but not selectable in edit mode.
-  const disabledPermIds = useMemo(() => {
-    if (isReadOnly || usedForLogentry) return new Set<string>();
-    return new Set(
-      allComponents
-        .filter((c) => {
-          const location = c.getProperty("LOCATION");
-          if (!location || location === "" || location === "-") return false;
-          // A location (e.g. a room) isn't an instrument attachment - still free to attach.
-          if (!instrumentNames.has(location)) return false;
-          // If creating a new instrument (no permId yet), any assigned component is disabled.
-          // If editing, only disable if assigned to a DIFFERENT instrument.
-          return !currentInstrumentPermId || location !== currentInstrumentPermId;
-        })
-        .map((c) => c.getPermId().getPermId())
-    );
-  }, [allComponents, currentInstrumentPermId, isReadOnly, usedForLogentry, instrumentNames]);
-
-  const sortComponents = (descriptor: SortDescriptor) => {
-    const sortedComponents = [...components].sort((a, b) => {
-      let first: string;
-      let second: string;
-
-      if (descriptor.column === "code") {
-        first = a.getCode();
-        second = b.getCode();
-      } else if (descriptor.column === "name") {
-        first = a.getProperty("NAME") || a.getCode();
-        second = b.getProperty("NAME") || b.getCode();
-      } else {
-        first = a.getType().getCode();
-        second = b.getType().getCode();
-      }
-
-      if (descriptor.direction === "ascending") {
-        return first.localeCompare(second, undefined, { numeric: true });
-      } else {
-        return second.localeCompare(first, undefined, { numeric: true });
-      }
-    });
-    // Re-apply selected-first pinning after sorting in edit mode
-    if (!isReadOnly && selectedKeys !== "all") {
-      const selectedSet = new Set(Array.from(selectedKeys).map(k => k.valueOf() as string));
-      if (selectedSet.size > 0) {
-        const sel = sortedComponents.filter(c => selectedSet.has(c.getPermId().getPermId()));
-        const unsel = sortedComponents.filter(c => !selectedSet.has(c.getPermId().getPermId()));
-        setComponents([...sel, ...unsel]);
-        return;
-      }
-    }
-    setComponents(sortedComponents);
-  };
-
+  // The rows are ordered with the filters above (see orderComponentRows)
   const onSortChange = (descriptor: SortDescriptor) => {
     setSortDescriptor(descriptor);
-    sortComponents(descriptor);
   };
 
   // The row itself toggles the selection, so a link in it must not pass the press on to it
