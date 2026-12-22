@@ -117,25 +117,6 @@ export async function getObject(
   return result.getObjects();
 }
 
-/**
- * Get the objects with a code. Only for old values that hold a code instead of a permId:
- * several objects can share a code.
- * Lab 205 migration only (component locations, see docs/lab205-migration.md): delete with
- * useGetObjectsByCode.
- */
-export async function getObjectsByCode(
-  api: openbis.OpenBISJavaScriptFacade,
-  code: string,
-): Promise<openbis.Sample[]> {
-  const sc = new openbis.SampleSearchCriteria();
-  sc.withCode().thatEquals(code);
-  const fo = new openbis.SampleFetchOptions();
-  fo.withType();
-  fo.withProperties();
-  const result = await api.searchSamples(sc, fo);
-  return result.getObjects();
-}
-
 export async function getObjectByPermId(
   api: openbis.OpenBISJavaScriptFacade,
   permId: string,
