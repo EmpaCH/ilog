@@ -29,3 +29,20 @@ export function stripVocabularyName(propertyValue: any): any {
   // Remove trailing " [VOCABULARY_NAME]" pattern
   return propertyValue.replace(/\s*\[[^\]]*\]$/, '').trim();
 }
+
+/**
+ * The collection to show after the type of a new object or logbook entry changes. The new type's
+ * default collection is preselected. Without one, a collection that the previous type filled in is
+ * cleared, since it belonged to that type; a collection the user chose is kept.
+ * @param current - The collection chosen so far, "" if none.
+ * @param previousDefault - The default collection of the previous type, if any.
+ * @param newDefault - The default collection of the new type, if any.
+ */
+export function collectionAfterTypeChange(
+  current: string,
+  previousDefault: string | undefined,
+  newDefault: string | undefined,
+): string {
+  if (newDefault) return newDefault;
+  return previousDefault && current === previousDefault ? "" : current;
+}

@@ -28,9 +28,11 @@ export const objectCreatorReducer = produce(
         return { ...state, type: action.payload };
       case "SET_CATEGORY":
         // A type of the other category no longer fits: the user picks a new one. The values
-        // entered so far are kept until then, for the properties the new type also has.
+        // entered so far are kept until then, for the properties the new type also has. The
+        // collection is cleared too, whether it came from the type or was chosen: instruments and
+        // components are usually kept in different collections.
         if (action.payload === state.category) return state;
-        return { ...state, category: action.payload, type: "", propertiesSchema: {} };
+        return { ...state, category: action.payload, type: "", propertiesSchema: {}, collectionIdentifier: "" };
       case "SET_COLLECTION_IDENTIFIER":
         return { ...state, collectionIdentifier: action.payload };
       case "SET_PROPERTIES_SCHEMA":

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import openbis from "@openbis/openbis.esm";
 import { List } from "../shared/list";
+import { ListLoadingState } from "../shared/ListLoadingState";
 import { MessageModal } from "../shared/messageModal";
 import { Column, TypeRow } from "../shared/list.types";
 import { useGetIlogObjectTypes } from "../../apis/type/useGetIlogObjectTypes";
@@ -129,6 +130,11 @@ export const TypeList = () => {
       baseType: categoryLabels[getTypeCategory(type)] ?? "Unknown",
     };
   });
+
+  // Wait for the types instead of showing an empty table meanwhile
+  if (res.isLoading || res.isError) {
+    return <ListLoadingState title="Type List" itemsName="types" query={res} />;
+  }
 
   return (
     <>

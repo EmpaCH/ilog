@@ -60,7 +60,7 @@ export const ImageDatasetEditor: React.FC<ImageDatasetEditorProps> = ({
         // For now, assume each dataset is an image dataset
         // In a real implementation, you might check dataset type or metadata
         const datasetType = dataset.getType()?.getCode();
-        if (datasetType === datasetTypeCode || datasetType === "ELN_PREVIEW" || datasetType === "IMAGES") {
+        if (datasetType === datasetTypeCode || datasetType === "ELN_PREVIEW") {
           imageDatasets.push({
             datasetPermId: dataset.getPermId().getPermId(),
             fileName: `image_${dataset.getPermId().getPermId().slice(-8)}.jpg`, // Simplified filename
