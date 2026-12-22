@@ -32,6 +32,7 @@ import {
   LogbookEntryDefinition,
 } from "../../apis/logbook/commonLogbookEntry";
 import { defaultCollectionMetadataKey } from "../../apis/shared/environment";
+import { collectionAfterTypeChange } from "../../apis/shared/common";
 import { CollectionSelect } from "../shared/CollectionSelect";
 import { isLogbookEntry } from "../../apis/logbook/LogbookEntryAPI";
 import {
@@ -415,14 +416,19 @@ export const LogbookEntryCreator: React.FC<LogbookEntryCreatorProps> = ({
           selectedKey={state.type}
           onSelectionChange={(value) => {
             if (value) {
+              const defaultCollectionOf = (typeCode: string): string | undefined =>
+                logbookEntryTypes.data
+                  ?.find((it) => it.code === typeCode)
+                  ?.sampleType.getMetaData()?.[defaultCollectionMetadataKey];
+              const previousType = state.type;
               createLogbookEntrySchemaBasedOnType(value.toString(), "create");
-              // Preselect the type's default collection; otherwise keep the current choice
-              const defaultCollection = logbookEntryTypes.data
-                ?.find((it) => it.code === value.toString())
-                ?.sampleType.getMetaData()?.[defaultCollectionMetadataKey];
-              if (defaultCollection) {
-                setCollectionIdentifier(defaultCollection);
-              }
+              // Preselect the type's default collection; a collection the previous type filled in
+              // is cleared, one the user chose is kept
+              setCollectionIdentifier(collectionAfterTypeChange(
+                collectionIdentifier,
+                previousType ? defaultCollectionOf(previousType) : undefined,
+                defaultCollectionOf(value.toString()),
+              ));
             }
           }}
         >

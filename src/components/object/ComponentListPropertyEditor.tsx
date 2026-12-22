@@ -164,7 +164,6 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
       // Apply only ilog filter
       if (onlyIlog) {
         filteredData = filteredData.filter(
-          // (s) => s.getType().getMetaData()?.["ilog"] === "true"
           (s) => getSampleCategory(s) === componentCategory
             || getSampleCategory(s) === instrumentCategory
         );
@@ -409,6 +408,25 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
     sortComponents(descriptor);
   };
 
+  // The row itself toggles the selection, so a link in it must not pass the press on to it
+  const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+  // A link to an object or logbook entry page. While editing or creating, it opens in a new tab so
+  // unsaved changes here are kept.
+  const pageLink = (to: string, search: Record<string, string>, text: string) => (
+    <Link
+      to={to}
+      search={search as any}
+      target={isReadOnly ? undefined : "_blank"}
+      className="text-blue-600 hover:underline"
+      onPointerDown={stop}
+      onMouseDown={stop}
+      onClick={stop}
+      onKeyDown={stop}
+    >
+      {text}
+    </Link>
+  );
+
   const renderTableRow = (component: openbis.Sample) => {
     const permId = component.getPermId().getPermId();
     if (logentries) {
@@ -420,11 +438,13 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
         // getParents() throws NotFetchedException if parents were not fetched for this entry
       }
       let parentEntry = "";
+      let parentEntryCode = "";
       if (parents.length > 0) {
         for (const p of parents) {
           try {
             if (isLogbookEntry(p) && !parentEntry) {
               parentEntry = p.getProperty("NAME") || p.getCode() || "";
+              parentEntryCode = p.getCode() || "";
             }
             if (parentEntry) break;
           } catch (e) {
@@ -442,9 +462,15 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
             border: "1px solid #E0E0E0",
           }}
         >
-          <TableCell>{component.getProperty("NAME")}</TableCell>
+          <TableCell>
+            {pageLink("/logbook/creator", { mode: "view", logbookEntryCode: component.getCode() }, component.getProperty("NAME") || component.getCode())}
+          </TableCell>
           <TableCell style={{ color: component.getType().getMetaData()[colorMetadataKey] }}>{getTypeDisplayName(component.getType())}</TableCell>
-          <TableCell>{parentEntry}</TableCell>
+          <TableCell>
+            {parentEntryCode
+              ? pageLink("/logbook/creator", { mode: "view", logbookEntryCode: parentEntryCode }, parentEntry)
+              : parentEntry}
+          </TableCell>
           <TableCell>{(component.getProperty("VALID_FROM") && typeof component.getProperty("VALID_FROM") === "string" && component.getProperty("VALID_FROM").includes("T"))
             ? component.getProperty("VALID_FROM").replace("T", " ").split(".")[0]
             : ""}
@@ -474,30 +500,18 @@ export const ComponentListPropertyEditor: React.FC<ComponentListPropertyEditorPr
       return (
         <TableRow key={component.getPermId().getPermId()}>
           {previewCell}
-          <TableCell>{component.getProperty("NAME")}</TableCell>
+          <TableCell>
+            {pageLink("/objects/creator", { mode: "view", permid: permId }, component.getProperty("NAME") || component.getCode())}
+          </TableCell>
           <TableCell>{component.getType().getCode()}</TableCell>
         </TableRow>
       );
     }
-    // The row itself toggles the selection, so the link must not pass the press on to it
-    const stop = (event: React.SyntheticEvent) => event.stopPropagation();
     return (
       <TableRow key={component.getPermId().getPermId()}>
         {previewCell}
         <TableCell>
-          <Link
-            to="/objects/creator"
-            search={{ mode: "view", permid: permId } as any}
-            // While editing, open it in a new tab so unsaved changes here are kept
-            target={isReadOnly ? undefined : "_blank"}
-            className="text-blue-600 hover:underline"
-            onPointerDown={stop}
-            onMouseDown={stop}
-            onClick={stop}
-            onKeyDown={stop}
-          >
-            {component.getProperty("NAME") || component.getCode()}
-          </Link>
+          {pageLink("/objects/creator", { mode: "view", permid: permId }, component.getProperty("NAME") || component.getCode())}
         </TableCell>
         <TableCell>{component.getType().getCode()}</TableCell>
         <TableCell>

@@ -3,7 +3,7 @@ import {
   useReducer,
 } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Spinner } from "@heroui/react";
+import { ListLoadingState } from "../shared/ListLoadingState";
 import { List } from "../shared/list";
 import { MessageModal } from "../shared/messageModal";
 import {
@@ -213,27 +213,9 @@ export const LogbookEntryList = () => {
 
   const rows: LogbookEntryRow[] = [...logbookRows];
 
-  if (res.isError) {
-    return (
-      <>
-        <h2>Logbook Entry List</h2>
-        <p className="text-center mt-12 text-danger">
-          The logbook entries could not be loaded: {res.error.message.split(" (Context:")[0]}
-        </p>
-      </>
-    );
-  }
-
   // Wait for the entries instead of showing an empty table meanwhile
-  if (res.isLoading) {
-    return (
-      <>
-        <h2>Logbook Entry List</h2>
-        <div className="flex justify-center py-10">
-          <Spinner label="Loading logbook entries..." />
-        </div>
-      </>
-    );
+  if (res.isLoading || res.isError) {
+    return <ListLoadingState title="Logbook Entry List" itemsName="logbook entries" query={res} />;
   }
 
   return (
