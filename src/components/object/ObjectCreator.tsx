@@ -42,7 +42,7 @@ import {
   getTypeCategory,
   instrumentCategory,
 } from "../../apis/shared/category";
-import { stripVocabularyName } from "../../apis/shared/common";
+import { collectionAfterTypeChange, stripVocabularyName } from "../../apis/shared/common";
 import { useGetPropertyTypes } from "../../apis/propertyType/useGetPropertyTypes";
 import { updateComponentLocations } from "../../apis/object/objectAPI";
 import {
@@ -215,6 +215,12 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
   };
 
   const objectTypes = useGetIlogObjectTypes();
+
+  // The default collection of an object type, if it has one
+  const defaultCollectionOf = (typeCode: string): string | undefined =>
+    typeCode
+      ? objectTypes.data?.find((t) => t.getCode() === typeCode)?.getMetaData()?.[defaultCollectionMetadataKey]
+      : undefined;
 
   const objectTypesFilteredByCollection = useMemo(() => {
     if (!objectTypes.data || !state.category) return [];
@@ -723,7 +729,8 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
                     style={{ textAlign: "left", justifyContent: "flex-start", marginBottom: "15px" }}
                     value={state.category}
                     onValueChange={(value) => {
-                      dispatch({ type: "SET_CATEGORY", payload: value })
+                      // Also clears the type and the collection
+                      dispatch({ type: "SET_CATEGORY", payload: value });
                     }}
                   >
                     <Radio value={instrumentCategory}>Instrument</Radio>
@@ -753,15 +760,19 @@ export const ObjectCreator: React.FC<ObjectCreatorProps> = ({
                       selectedKey={state.type || ""}
                       onSelectionChange={(value) => {
                         const newType = value?.toString() ?? "";
+                        const previousType = state.type;
                         dispatch({ type: "SET_TYPE", payload: newType });
                         createObjectSchemaBasedOnType(newType, "create");
-                        // Preselect the type's default collection; otherwise keep the current choice
-                        const defaultCollection = objectTypes.data
-                          ?.find((t) => t.getCode() === newType)
-                          ?.getMetaData()?.[defaultCollectionMetadataKey];
-                        if (defaultCollection) {
-                          dispatch({ type: "SET_COLLECTION_IDENTIFIER", payload: defaultCollection });
-                        }
+                        // Preselect the type's default collection; a collection the previous type
+                        // filled in is cleared, one the user chose is kept
+                        dispatch({
+                          type: "SET_COLLECTION_IDENTIFIER",
+                          payload: collectionAfterTypeChange(
+                            state.collectionIdentifier,
+                            defaultCollectionOf(previousType),
+                            defaultCollectionOf(newType),
+                          ),
+                        });
                       }}
                     >
                       {(type) => <AutocompleteItem key={type.getPermId().getPermId()}>{type.getCode()}</AutocompleteItem>}
