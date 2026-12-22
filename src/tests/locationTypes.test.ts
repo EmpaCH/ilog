@@ -133,7 +133,7 @@ describe("isLocationObject", () => {
     expect(isLocationObject(object("ROOM"), locationTypes)).toBe(true);
   });
 
-  test("rejects an instrument or component even if its type is in the list, as on Lab 205", () => {
+  test("rejects an instrument or component even if its type is in the list", () => {
     expect(isLocationObject(object("LASER", { category: "INSTRUMENT" }), locationTypes)).toBe(false);
     expect(isLocationObject(object("LASER", { category: "COMPONENT" }), locationTypes)).toBe(false);
   });
