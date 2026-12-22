@@ -5,6 +5,7 @@ import { useGetIlogObjects } from "../../apis/object/useGetIlogObjects";
 import { useGetAllObjects } from "../../apis/object/useGetAllObjects";
 import { useDeleteObject } from "../../apis/object/useDeleteObject";
 import { List } from "../shared/list";
+import { ListLoadingState } from "../shared/ListLoadingState";
 import { MessageModal } from "../shared/messageModal";
 import { DeleteReasonModal } from "../shared/deleteReasonModal";
 import { Column, ObjectRow } from "../shared/list.types";
@@ -183,7 +184,12 @@ export const ObjectList = () => {
       }
     }
   );
- 
+
+  // Wait for the objects instead of showing an empty table meanwhile
+  if (allObjectsResult.isLoading || allObjectsResult.isError) {
+    return <ListLoadingState title="Object List" itemsName="objects" query={allObjectsResult} />;
+  }
+
   return (
     <>
       <h2>Object List</h2>
