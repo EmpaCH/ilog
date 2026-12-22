@@ -4,6 +4,7 @@ import {
   convertPropertyTypeToCreation,
 } from "../propertyType/commonPropertyType";
 import { LOCATION_PROPERTY_CODE, iLogGeneralInfoGroup, locationPropertyType } from "../shared/types";
+import { getSampleCategory } from "../shared/category";
 
 const parseCodes = (value: string | undefined): string[] =>
   (value ?? "").split(",").map((code) => code.trim()).filter(Boolean);
@@ -123,4 +124,16 @@ export async function ensureLocationAssigned(
   update.setTypeId(sampleType.getPermId());
   update.getPropertyAssignments().add([creation]);
   await api.updateSampleTypes([update]);
+}
+
+/**
+ * Whether an object can be picked as a location: its type is in the Location types list and is not
+ * an iLog type. The list is the LOCATION property's object_subtypes, which a lab may have filled
+ * before using iLog, e.g. with instrument types as well (as on Lab 205). An instrument is never
+ * picked as a location: a component gets one only by being attached to it, from the instrument.
+ * @param object - The object, fetched with its type.
+ * @param locationTypeCodes - The Location types, or undefined while they are loading.
+ */
+export function isLocationObject(object: openbis.Sample, locationTypeCodes: Set<string> | undefined): boolean {
+  return !!locationTypeCodes?.has(object.getType().getCode()) && getSampleCategory(object) === "";
 }

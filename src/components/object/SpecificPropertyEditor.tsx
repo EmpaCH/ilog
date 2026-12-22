@@ -24,6 +24,7 @@ import { useGetObjectByPermId } from "../../apis/object/useGetObjectByPermId";
 import { useGetObjectsByCode } from "../../apis/object/useGetObject";
 import { useGetAllObjects } from "../../apis/object/useGetAllObjects";
 import { useGetLocationTypeCodes } from "../../apis/type/useGetLocationTypeCodes";
+import { isLocationObject } from "../../apis/type/locationTypes";
 import { Editor } from "@monaco-editor/react";
 import { ComponentListPropertyEditor } from "./ComponentListPropertyEditor";
 import { RichTextEditor } from "../shared/RichTextEditor";
@@ -41,7 +42,7 @@ const LocationPicker: React.FC<{
   const allObjectsResult = useGetAllObjects();
   const locationTypeCodes = useGetLocationTypeCodes();
   const locations = (allObjectsResult.data ?? []).filter(
-    (o) => !!locationTypeCodes.data?.has(o.getType().getCode())
+    (o) => isLocationObject(o, locationTypeCodes.data)
   );
   const hasNoLocations = allObjectsResult.isSuccess && locations.length === 0;
 
@@ -132,7 +133,7 @@ export const SpecificPropertyEditor: React.FC<SpecificPropertyEditorProps> = ({
     if (isComponent) {
       const linkedData = looksLikePermId ? linkedByPermIdQuery.data ?? undefined : linkedByCodeQuery.data?.[0];
       const linkedIsLoading = looksLikePermId ? linkedByPermIdQuery.isLoading : linkedByCodeQuery.isLoading;
-      const isLocation = !!linkedData && !!locationTypeCodes.data?.has(linkedData.getType().getCode());
+      const isLocation = !!linkedData && isLocationObject(linkedData, locationTypeCodes.data);
 
       // Still resolving what the current value points to - avoid flashing the
       // wrong branch (instrument link vs. location picker) while that's unknown.

@@ -4,6 +4,7 @@ import {
   ensureLocationAssigned,
   getLocationPropertyProblem,
   getLocationTypeCodes,
+  isLocationObject,
   updateLocationTypeCodes,
 } from "../apis/type/locationTypes";
 import { OBJECT_SUBTYPES_KEY } from "../apis/propertyType/commonPropertyType";
@@ -120,5 +121,25 @@ describe("getLocationPropertyProblem", () => {
 
   test("reports an Object property limited to one object type", () => {
     expect(getLocationPropertyProblem(fakeLocation("SAMPLE", "ROOM"))).toContain("ROOM");
+  });
+});
+
+describe("isLocationObject", () => {
+  const object = (typeCode: string, metadata: Record<string, string> = {}) =>
+    ({ getType: () => ({ getCode: () => typeCode, getMetaData: () => metadata }) }) as unknown as openbis.Sample;
+  const locationTypes = new Set(["ROOM", "LASER"]);
+
+  test("accepts an object whose type is in the Location types", () => {
+    expect(isLocationObject(object("ROOM"), locationTypes)).toBe(true);
+  });
+
+  test("rejects an instrument or component even if its type is in the list, as on Lab 205", () => {
+    expect(isLocationObject(object("LASER", { category: "INSTRUMENT" }), locationTypes)).toBe(false);
+    expect(isLocationObject(object("LASER", { category: "COMPONENT" }), locationTypes)).toBe(false);
+  });
+
+  test("rejects other types, and everything while the list is loading", () => {
+    expect(isLocationObject(object("SAMPLE"), locationTypes)).toBe(false);
+    expect(isLocationObject(object("ROOM"), undefined)).toBe(false);
   });
 });
